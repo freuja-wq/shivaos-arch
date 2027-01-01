@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.2.7
+pkgver=45.2.8
 pkgrel=1
 pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
 arch=('any')

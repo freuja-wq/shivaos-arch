@@ -851,17 +851,39 @@ class ShivaPortal(Gtk.Window):
             return False
 
     def _check_bootc_update(self):
+        has_update = False
+        # 1. Check official Arch repos via checkupdates
         try:
             proc = subprocess.run(
                 ["checkupdates"],
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=20,
             )
-            out = (proc.stdout or "").lower()
-            has_update = ("update available" in out) or ("queued for deployment" in out) or ("new digest" in out)
-            if "no changes" in out or "up to date" in out:
-                has_update = False
+            if proc.returncode == 0 and any("->" in ln for ln in (proc.stdout or "").splitlines()):
+                has_update = True
         except Exception:
-            has_update = False
+            pass
+        # 2. Check custom [shivaos] repo DB (1 KB) so shivaos-core / cedelia-browser updates are detected too!
+        if not has_update:
+            try:
+                import io, tarfile, urllib.request
+                data = urllib.request.urlopen("https://shivaos.com/arch/x86_64/shivaos.db", timeout=10).read()
+                with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
+                    for m in tf.getmembers():
+                        if m.name.endswith("/desc"):
+                            txt = tf.extractfile(m).read().decode("utf-8", errors="ignore")
+                            lines = [ln.strip() for ln in txt.splitlines()]
+                            if "%NAME%" in lines and "%VERSION%" in lines:
+                                pname = lines[lines.index("%NAME%") + 1]
+                                rver = lines[lines.index("%VERSION%") + 1]
+                                q = subprocess.run(["pacman", "-Q", pname], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                                if q.returncode == 0:
+                                    lver = q.stdout.strip().split()[-1]
+                                    vc = subprocess.run(["vercmp", lver, rver], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                                    if vc.returncode == 0 and vc.stdout.strip() == "-1":
+                                        has_update = True
+                                        break
+            except Exception:
+                pass
 
         def apply_badge():
             if getattr(self, "top_upd_btn", None):
