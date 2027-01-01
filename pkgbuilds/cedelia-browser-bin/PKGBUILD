@@ -3,7 +3,7 @@
 # WITHOUT touching sandbox permissions (keeps chrome-sandbox 4755 root:root).
 pkgname=cedelia-browser-bin
 pkgver=1.0.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Cedelia Browser (stable Chromium-based browser, repackaged from official RPM)"
 arch=('x86_64')
 url="https://cedelia.org/"
@@ -33,19 +33,29 @@ provides=('cedelia-browser')
 conflicts=('cedelia-browser')
 options=('!strip' '!emptydirs')
 _rpm_base="https://updates.cedelia.org/rpm/fedora/stable/x86_64/Packages"
-source=("cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm::${_rpm_base}/cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm")
+source=("cedelia-browser-${pkgver}-1.fc45.x86_64.rpm::${_rpm_base}/cedelia-browser-${pkgver}-1.fc45.x86_64.rpm")
 sha256sums=('SKIP')
 
 package() {
   # bsdtar extracts RPM payloads cleanly on Arch
-  bsdtar -xf "${srcdir}/cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm" -C "${pkgdir}"
-  # Preserve SUID sandbox strictly (NO --no-sandbox!)
-  if [[ -f "${pkgdir}/usr/lib64/cedelia-browser/chrome-sandbox" ]]; then
-    chmod 4755 "${pkgdir}/usr/lib64/cedelia-browser/chrome-sandbox"
-  fi
-  # Arch uses /usr/lib rather than /usr/lib64 symlink in some checks; keep intact if present
-  if [[ -d "${pkgdir}/usr/lib64" && ! -e "${pkgdir}/usr/lib/cedelia-browser" ]]; then
+  bsdtar -xf "${srcdir}/cedelia-browser-${pkgver}-1.fc45.x86_64.rpm" -C "${pkgdir}"
+  # Arch Linux owns /usr/lib64 as a symlink to /usr/lib (package 'filesystem').
+  # Move /usr/lib64/* -> /usr/lib/ and remove /usr/lib64 to prevent file conflict!
+  if [[ -d "${pkgdir}/usr/lib64" ]]; then
     mkdir -p "${pkgdir}/usr/lib"
-    ln -s /usr/lib64/cedelia-browser "${pkgdir}/usr/lib/cedelia-browser"
+    cp -a "${pkgdir}/usr/lib64/." "${pkgdir}/usr/lib/"
+    rm -rf "${pkgdir}/usr/lib64"
+  fi
+  # Update any /usr/lib64/cedelia-browser reference in launchers/wrappers
+  if [[ -f "${pkgdir}/usr/bin/cedelia-browser" ]]; then
+    sed -i 's|/usr/lib64/cedelia-browser|/usr/lib/cedelia-browser|g' "${pkgdir}/usr/bin/cedelia-browser" 2>/dev/null || true
+  fi
+  if [[ -L "${pkgdir}/usr/bin/cedelia-browser" ]]; then
+    target="$(readlink "${pkgdir}/usr/bin/cedelia-browser")"
+    ln -sf "${target/\/usr\/lib64\//\/usr\/lib\/}" "${pkgdir}/usr/bin/cedelia-browser"
+  fi
+  # Preserve SUID sandbox strictly (NO --no-sandbox!)
+  if [[ -f "${pkgdir}/usr/lib/cedelia-browser/chrome-sandbox" ]]; then
+    chmod 4755 "${pkgdir}/usr/lib/cedelia-browser/chrome-sandbox"
   fi
 }
