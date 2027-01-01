@@ -32,7 +32,7 @@ optdepends=('libsecret: KWallet / Secret Service integration')
 provides=('cedelia-browser')
 conflicts=('cedelia-browser')
 options=('!strip' '!emptydirs')
-_rpm_base="https://updates.cedelia.org/rpm/fedora/stable/x86_64"
+_rpm_base="https://updates.cedelia.org/rpm/fedora/stable/x86_64/Packages"
 source=("cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm::${_rpm_base}/cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm")
 sha256sums=('SKIP')
 

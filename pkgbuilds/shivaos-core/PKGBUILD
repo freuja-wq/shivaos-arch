@@ -1,0 +1,116 @@
+# Maintainer: ShivaOS <https://shivaos.com>
+pkgname=shivaos-core
+pkgver=45.2.0
+pkgrel=1
+pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
+arch=('any')
+url="https://shivaos.com/"
+license=('GPL-3.0-or-later')
+depends=(
+  'python'
+  'python-gobject'
+  'python-cryptography'
+  'gtk3'
+  'libsecret'
+  'pacman-contrib'
+  'qt6-tools'
+)
+optdepends=(
+  'cedelia-browser-bin: Official Cedelia Browser (stable)'
+  'snap-pac: Automatic Btrfs snapshots before pacman upgrades'
+  'grub-btrfs: Bootable rollback entries in GRUB'
+  'lutris: Battle.net & Windows games launcher'
+)
+install=shivaos-core.install
+source=()
+sha256sums=()
+
+package() {
+  local root="${startdir}/../../profile/airootfs"
+  install -Dm755 "${root}/usr/bin/shivaos-portal" "${pkgdir}/usr/bin/shivaos-portal"
+  install -Dm755 "${root}/usr/bin/cedelia-bridge" "${pkgdir}/usr/bin/cedelia-bridge"
+  install -Dm644 "${root}/usr/lib/systemd/user/cedelia-bridge.service" "${pkgdir}/usr/lib/systemd/user/cedelia-bridge.service"
+  install -Dm644 "${root}/usr/share/applications/cedelia-cloud-dolphin.desktop" "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop"
+  install -Dm644 "${root}/usr/share/pixmaps/shivaos-logo.jpg" "${pkgdir}/usr/share/pixmaps/shivaos-logo.jpg"
+  install -Dm644 "${root}/usr/share/pixmaps/shivaos-plymouth.png" "${pkgdir}/usr/share/pixmaps/shivaos-plymouth.png"
+  install -Dm644 "${root}/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg" "${pkgdir}/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg"
+  install -Dm644 "${root}/usr/share/icons/hicolor/scalable/apps/shivaos-discord.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/shivaos-discord.svg"
+  install -Dm644 "${root}/etc/skel/.config/kxkbrc" "${pkgdir}/etc/skel/.config/kxkbrc"
+
+  # ShivaOS Portal & Discord launchers
+  install -dm755 "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/shivaos-portal.desktop" <<'EOF'
+[Desktop Entry]
+Name=ShivaOS Portal
+Comment=Assistant ShivaOS (Gaming, Streaming, Battle.net, Suite Cedelia)
+Exec=/usr/bin/shivaos-portal
+Icon=/usr/share/pixmaps/shivaos-plymouth.png
+Terminal=false
+Type=Application
+Categories=System;Utility;Game;
+EOF
+
+  cat > "${pkgdir}/usr/share/applications/shivaos-discord.desktop" <<'EOF'
+[Desktop Entry]
+Name=ShivaOS Discord
+Comment=Rejoindre la communauté ShivaOS sur Discord
+Exec=xdg-open https://discord.gg/GcjZeYh77C
+Icon=shivaos-discord
+Terminal=false
+Type=Application
+Categories=Network;Chat;
+EOF
+
+  # First-boot branding autostart (safe for installed systems)
+  install -dm755 "${pkgdir}/etc/xdg/autostart"
+  cat > "${pkgdir}/etc/xdg/autostart/shivaos-firstboot-kde.desktop" <<'EOF'
+[Desktop Entry]
+Name=ShivaOS First Boot Branding
+Exec=/usr/bin/shivaos-firstboot-kde
+Type=Application
+X-KDE-AutostartPhase=2
+EOF
+
+  install -dm755 "${pkgdir}/usr/bin"
+  cat > "${pkgdir}/usr/bin/shivaos-firstboot-kde" <<'EOF'
+#!/usr/bin/env bash
+STAMP="${HOME}/.config/.shivaos-arch-branded-v1"
+[ -f "${HOME}/.config/.shivaos-welcome-done" ] && [ -f "$STAMP" ] && exit 0
+if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+  plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
+fi
+if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f /usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg ]; then
+  plasma-apply-wallpaperimage /usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg >/dev/null 2>&1 || true
+fi
+if command -v qdbus6 >/dev/null 2>&1; then
+  for _i in $(seq 1 15); do
+    qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break
+    sleep 1
+  done
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+    panels().forEach(p => p.widgets().forEach(w => {
+      if (w.type === "org.kde.plasma.kickoff") {
+        w.currentConfigGroup = ["General"];
+        w.writeConfig("icon", "/usr/share/pixmaps/shivaos-plymouth.png");
+        w.reloadConfig();
+      }
+    }));
+  ' >/dev/null 2>&1 || true
+fi
+DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Desktop")"
+if [ -d "$DESKTOP_DIR" ]; then
+  for f in shivaos-portal.desktop shivaos-discord.desktop; do
+    if [ -f "/usr/share/applications/${f}" ] && [ ! -f "${DESKTOP_DIR}/${f}" ]; then
+      cp "/usr/share/applications/${f}" "${DESKTOP_DIR}/${f}"
+      chmod +x "${DESKTOP_DIR}/${f}" 2>/dev/null || true
+    fi
+  done
+fi
+mkdir -p "${HOME}/.config"
+touch "$STAMP"
+if [ ! -f "${HOME}/.config/.shivaos-welcome-done" ] && [ -x /usr/bin/shivaos-portal ]; then
+  nohup /usr/bin/shivaos-portal --wizard >/dev/null 2>&1 &
+fi
+EOF
+  chmod 755 "${pkgdir}/usr/bin/shivaos-firstboot-kde"
+}

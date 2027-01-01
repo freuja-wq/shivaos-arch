@@ -1,0 +1,48 @@
+name: Build ShivaOS Arch pacman repo ([shivaos])
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-repo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build shivaos-core & cedelia-browser-bin packages + repo DB
+        run: |
+          mkdir -p repo/x86_64
+          docker run --rm \
+            -v "$(pwd):/src:ro" \
+            -v "$(pwd)/repo/x86_64:/repo" \
+            archlinux:latest bash -euo pipefail -c '
+              pacman -Sy --noconfirm base-devel curl python
+              useradd -m builder
+              echo "builder ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+              mkdir -p /build
+              cp -a /src/profile /src/pkgbuilds /build/
+              chown -R builder:builder /build /repo
+
+              # 1. Build shivaos-core
+              su - builder -c "cd /build/pkgbuilds/shivaos-core && makepkg -s --noconfirm --nodeps"
+              cp /build/pkgbuilds/shivaos-core/*.pkg.tar.zst /repo/
+
+              # 2. Build cedelia-browser-bin from latest official stable RPM
+              su - builder -c "cd /build/pkgbuilds/cedelia-browser-bin && makepkg -s --noconfirm --nodeps"
+              cp /build/pkgbuilds/cedelia-browser-bin/*.pkg.tar.zst /repo/
+
+              # 3. Generate pacman repository database
+              cd /repo
+              repo-add shivaos.db.tar.gz *.pkg.tar.zst
+              ls -lh
+            '
+
+      - name: Upload [shivaos] pacman repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shivaos-arch-repo
+          path: repo/x86_64/*
+          retention-days: 14

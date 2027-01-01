@@ -1,0 +1,17 @@
+_apply_os_release() {
+  if [[ -f /etc/os-release ]]; then
+    sed -i \
+      -e 's/^NAME=.*/NAME="ShivaOS Arch"/' \
+      -e 's/^PRETTY_NAME=.*/PRETTY_NAME="ShivaOS Arch (KDE Plasma 6 Gaming)"/' \
+      -e 's|^HOME_URL=.*|HOME_URL="https://shivaos.com/"|' \
+      /etc/os-release || true
+  fi
+}
+
+post_install() {
+  _apply_os_release
+}
+
+post_upgrade() {
+  _apply_os_release
+}
