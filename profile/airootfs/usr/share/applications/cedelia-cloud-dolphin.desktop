@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cedelia Cloud (Dolphin)
+Comment=Ouvrir Cedelia Cloud dans Dolphin via Cedelia Bridge (local)
+Exec=dolphin dav://127.0.0.1:4242/
+Icon=cedelia-suite
+Terminal=false
+Categories=Network;FileManager;

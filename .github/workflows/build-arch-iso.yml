@@ -1,0 +1,45 @@
+name: Build ShivaOS Arch ISO (archiso)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-arch-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build ISO with mkarchiso in archlinux container
+        run: |
+          mkdir -p out work
+          docker run --rm --privileged \
+            -v "$(pwd)/profile:/profile:ro" \
+            -v "$(pwd)/installer/shivaos-install.sh:/profile/airootfs/usr/bin/shivaos-install:ro" \
+            -v "$(pwd)/out:/out" \
+            -v "$(pwd)/work:/work" \
+            archlinux:latest bash -euo pipefail -c '
+              pacman -Sy --noconfirm archiso
+              mkdir -p /tmp/build-profile
+              cp -a /usr/share/archiso/configs/releng/. /tmp/build-profile/
+              cp -af /profile/. /tmp/build-profile/
+              # Enable multilib + KDE + Gaming packages cleanly
+              cp -f /profile/pacman.conf /tmp/build-profile/pacman.conf
+              cp -f /profile/packages.x86_64 /tmp/build-profile/packages.x86_64
+              cp -f /profile/profiledef.sh /tmp/build-profile/profiledef.sh
+              chmod +x /tmp/build-profile/airootfs/usr/bin/shivaos-install /tmp/build-profile/airootfs/usr/bin/shivaos-install-gui /tmp/build-profile/airootfs/usr/bin/shivaos-portal /tmp/build-profile/airootfs/usr/bin/cedelia-bridge
+              ln -sf /usr/lib/systemd/system/sddm.service /tmp/build-profile/airootfs/etc/systemd/system/display-manager.service
+              mkarchiso -v -w /work -o /out /tmp/build-profile
+              cd /out
+              sha256sum *.iso > shivaos-arch.iso.sha256
+              ls -lh
+            '
+
+      - name: Upload ShivaOS Arch ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shivaos-arch-iso
+          path: out/*
+          retention-days: 7

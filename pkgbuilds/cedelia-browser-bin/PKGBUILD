@@ -1,0 +1,51 @@
+# Maintainer: ShivaOS <https://shivaos.com>
+# Repackages the latest official Cedelia Browser RPM (stable) for Arch Linux
+# WITHOUT touching sandbox permissions (keeps chrome-sandbox 4755 root:root).
+pkgname=cedelia-browser-bin
+pkgver=1.0.1
+pkgrel=1
+pkgdesc="Cedelia Browser (stable Chromium-based browser, repackaged from official RPM)"
+arch=('x86_64')
+url="https://cedelia.org/"
+license=('custom')
+depends=(
+  'alsa-lib'
+  'at-spi2-core'
+  'cairo'
+  'cups'
+  'dbus'
+  'expat'
+  'gtk3'
+  'libdrm'
+  'libxcomposite'
+  'libxdamage'
+  'libxext'
+  'libxfixes'
+  'libxkbcommon'
+  'libxrandr'
+  'mesa'
+  'nspr'
+  'nss'
+  'pango'
+)
+optdepends=('libsecret: KWallet / Secret Service integration')
+provides=('cedelia-browser')
+conflicts=('cedelia-browser')
+options=('!strip' '!emptydirs')
+_rpm_base="https://updates.cedelia.org/rpm/fedora/stable/x86_64"
+source=("cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm::${_rpm_base}/cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm")
+sha256sums=('SKIP')
+
+package() {
+  # bsdtar extracts RPM payloads cleanly on Arch
+  bsdtar -xf "${srcdir}/cedelia-browser-${pkgver}-${pkgrel}.fc45.x86_64.rpm" -C "${pkgdir}"
+  # Preserve SUID sandbox strictly (NO --no-sandbox!)
+  if [[ -f "${pkgdir}/usr/lib64/cedelia-browser/chrome-sandbox" ]]; then
+    chmod 4755 "${pkgdir}/usr/lib64/cedelia-browser/chrome-sandbox"
+  fi
+  # Arch uses /usr/lib rather than /usr/lib64 symlink in some checks; keep intact if present
+  if [[ -d "${pkgdir}/usr/lib64" && ! -e "${pkgdir}/usr/lib/cedelia-browser" ]]; then
+    mkdir -p "${pkgdir}/usr/lib"
+    ln -s /usr/lib64/cedelia-browser "${pkgdir}/usr/lib/cedelia-browser"
+  fi
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Cedelia Bridge — Local Loopback WebDAV for Cedelia Cloud (Dolphin/KDE)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/bin/cedelia-bridge
+Restart=on-failure
+RestartSec=3
+Environment=CEDELIA_BRIDGE_HOST=127.0.0.1
+Environment=CEDELIA_BRIDGE_PORT=4242
+Environment=CEDELIA_CLOUD_URL=https://cloud.cedelia.org
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,7 @@
+[Layout]
+LayoutList=fr,be,ch,us,gb,de,es,it,nl
+VariantList=,,,,,,,,
+DisplayNames=,,,,,,,,
+Use=true
+ResetOldOptions=true
+SwitchMode=Global

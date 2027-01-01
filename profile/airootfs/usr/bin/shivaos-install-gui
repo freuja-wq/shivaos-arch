@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""ShivaOS Arch — Graphical OEM Disk Installer (GTK3, dark ShivaOS 45.2 theme)."""
+import json
+import os
+import subprocess
+import threading
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+CSS = b"""
+window { background: #0e1015; color: #f1f5f9; }
+.card { background: #161a22; border: 1px solid #262c3a; border-radius: 14px; padding: 18px; }
+.title { font-size: 20px; font-weight: 800; color: #ffffff; }
+.subtitle { font-size: 13px; color: #94a3b8; }
+.warn { font-size: 12px; color: #fb923c; font-weight: 600; }
+.btn-primary {
+  background: #ff4f1f; color: #ffffff; font-weight: 700;
+  border-radius: 10px; padding: 10px 18px; border: none;
+}
+.btn-primary:hover { background: #ff6236; }
+.btn-primary:disabled { background: #3b4252; color: #94a3b8; }
+.btn-secondary {
+  background: #1f2532; color: #e2e8f0; border: 1px solid #334155;
+  border-radius: 10px; padding: 10px 16px;
+}
+combobox button, entry {
+  background: #1f2532; color: #f8fafc; border: 1px solid #334155;
+  border-radius: 8px; padding: 6px 10px;
+}
+menu, menuitem, popover { background: #161a22; color: #f8fafc; }
+progressbar trough { background: #1f2532; border-radius: 6px; min-height: 10px; }
+progressbar progress { background: #ff4f1f; border-radius: 6px; min-height: 10px; }
+textview, textview text { background: #0b0d12; color: #cbd5e1; font-family: monospace; font-size: 11px; }
+"""
+
+
+def list_disks():
+    try:
+        out = subprocess.check_output(
+            ["lsblk", "-J", "-d", "-o", "NAME,SIZE,MODEL,TYPE,RM"],
+            text=True,
+            timeout=5,
+        )
+        data = json.loads(out)
+        disks = []
+        for d in data.get("blockdevices", []):
+            if d.get("type") == "disk":
+                name = d.get("name", "")
+                size = d.get("size", "")
+                model = (d.get("model") or "Disque").strip()
+                disks.append((f"/dev/{name}", f"/dev/{name} — {size} — {model}"))
+        return disks
+    except Exception:
+        return []
+
+
+class InstallerWin(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="ShivaOS Arch — Installation OEM")
+        self.set_default_size(640, 520)
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        root.set_margin_top(20)
+        root.set_margin_bottom(20)
+        root.set_margin_start(22)
+        root.set_margin_end(22)
+        self.add(root)
+
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        logo = "/usr/share/pixmaps/shivaos-plymouth.png"
+        if os.path.isfile(logo):
+            from gi.repository import GdkPixbuf
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo, 36, 36, True)
+            hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+        tbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        t = Gtk.Label(label="SHIVAOS ARCH — Installateur OEM", xalign=0)
+        t.get_style_context().add_class("title")
+        s = Gtk.Label(label="Arch Linux pure · KDE Plasma 6 Wayland · Btrfs + Snapper", xalign=0)
+        s.get_style_context().add_class("subtitle")
+        tbox.pack_start(t, False, False, 0)
+        tbox.pack_start(s, False, False, 0)
+        hdr.pack_start(tbox, True, True, 0)
+        root.pack_start(hdr, False, False, 0)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("card")
+        card.pack_start(Gtk.Label(label="1. Choisis le disque cible", xalign=0), False, False, 0)
+        self.cb_disk = Gtk.ComboBoxText()
+        self._load_disks()
+        card.pack_start(self.cb_disk, False, False, 0)
+
+        warn = Gtk.Label(
+            label="Toutes les données du disque sélectionné seront effacées. Langue, clavier, mot de passe et compte Cedelia se configurent au 1er démarrage dans le Wizard.",
+            xalign=0,
+        )
+        warn.set_line_wrap(True)
+        warn.get_style_context().add_class("warn")
+        card.pack_start(warn, False, False, 0)
+
+        self.chk = Gtk.CheckButton(label="Je confirme l'effacement complet du disque sélectionné")
+        self.chk.connect("toggled", self._on_toggle)
+        card.pack_start(self.chk, False, False, 0)
+
+        self.pbar = Gtk.ProgressBar()
+        card.pack_start(self.pbar, False, False, 0)
+
+        sw = Gtk.ScrolledWindow()
+        sw.set_min_content_height(155)
+        self.tv = Gtk.TextView()
+        self.tv.set_editable(False)
+        self.tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.buf = self.tv.get_buffer()
+        sw.add(self.tv)
+        card.pack_start(sw, True, True, 0)
+        root.pack_start(card, True, True, 0)
+
+        btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.btn_refresh = Gtk.Button(label="Actualiser")
+        self.btn_refresh.get_style_context().add_class("btn-secondary")
+        self.btn_refresh.connect("clicked", lambda _b: self._load_disks())
+        self.btn_install = Gtk.Button(label="Installer ShivaOS Arch")
+        self.btn_install.get_style_context().add_class("btn-primary")
+        self.btn_install.set_sensitive(False)
+        self.btn_install.connect("clicked", self._start_install)
+        self.btn_reboot = Gtk.Button(label="Redémarrer")
+        self.btn_reboot.get_style_context().add_class("btn-secondary")
+        self.btn_reboot.set_sensitive(False)
+        self.btn_reboot.connect("clicked", lambda _b: subprocess.Popen(["systemctl", "reboot"]))
+        btns.pack_start(self.btn_refresh, False, False, 0)
+        btns.pack_end(self.btn_reboot, False, False, 0)
+        btns.pack_end(self.btn_install, False, False, 0)
+        root.pack_start(btns, False, False, 0)
+
+        self.connect("destroy", Gtk.main_quit)
+
+    def _load_disks(self):
+        self.cb_disk.remove_all()
+        disks = list_disks()
+        for dev, label in disks:
+            self.cb_disk.append(dev, label)
+        if disks:
+            self.cb_disk.set_active(0)
+
+    def _on_toggle(self, _w):
+        self.btn_install.set_sensitive(self.chk.get_active() and bool(self.cb_disk.get_active_id()))
+
+    def _log(self, line):
+        def _upd():
+            end = self.buf.get_end_iter()
+            self.buf.insert(end, line + "\n")
+            self.tv.scroll_to_iter(self.buf.get_end_iter(), 0.0, False, 0, 1)
+            if "[1/5]" in line:
+                self.pbar.set_fraction(0.15)
+            elif "[2/5]" in line:
+                self.pbar.set_fraction(0.30)
+            elif "[3/5]" in line:
+                self.pbar.set_fraction(0.55)
+            elif "[4/5]" in line:
+                self.pbar.set_fraction(0.80)
+            elif "[5/5]" in line:
+                self.pbar.set_fraction(0.92)
+        GLib.idle_add(_upd)
+
+    def _start_install(self, _w):
+        disk = self.cb_disk.get_active_id()
+        if not disk:
+            return
+        self.btn_install.set_sensitive(False)
+        self.btn_refresh.set_sensitive(False)
+        self.cb_disk.set_sensitive(False)
+        self.chk.set_sensitive(False)
+        self.pbar.set_fraction(0.05)
+
+        def runner():
+            cmd = ["pkexec", "/usr/bin/shivaos-install", "--yes", disk]
+            if os.geteuid() == 0:
+                cmd = ["/usr/bin/shivaos-install", "--yes", disk]
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in proc.stdout:
+                self._log(line.rstrip())
+            rc = proc.wait()
+
+            def done():
+                if rc == 0:
+                    self.pbar.set_fraction(1.0)
+                    self._log("✓ Installation terminée ! Clique sur Redémarrer.")
+                    self.btn_reboot.set_sensitive(True)
+                else:
+                    self._log(f"✗ Erreur d'installation (code {rc}).")
+                    self.btn_refresh.set_sensitive(True)
+                    self.cb_disk.set_sensitive(True)
+                    self.chk.set_sensitive(True)
+            GLib.idle_add(done)
+
+        threading.Thread(target=runner, daemon=True).start()
+
+
+if __name__ == "__main__":
+    w = InstallerWin()
+    w.show_all()
+    Gtk.main()

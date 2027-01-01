@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Installer ShivaOS Arch
+Comment=Installateur graphique OEM (Btrfs + Snapper + KDE Plasma 6)
+Exec=/usr/bin/shivaos-install-gui
+Icon=/usr/share/pixmaps/shivaos-plymouth.png
+Terminal=false
+Type=Application
+Categories=System;
