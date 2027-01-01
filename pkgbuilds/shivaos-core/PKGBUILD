@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.2.6
+pkgver=45.2.7
 pkgrel=1
 pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
 arch=('any')
@@ -84,12 +84,37 @@ Exec=cedelia-browser --app=${url} --ozone-platform-hint=auto
 Icon=cedelia-browser
 Terminal=false
 Type=Application
-Categories=Network;Office;
+Categories=CedeliaSuite;
 EOF
   done
 
-  # Use standard cloud folder icon for Cedelia Cloud (Dolphin)
+  # Use standard cloud folder icon + Suite Cedelia menu folder for Cedelia Cloud (Dolphin)
   sed -i 's|^Icon=.*|Icon=folder-cloud|' "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop" || true
+  sed -i 's|^Categories=.*|Categories=CedeliaSuite;|' "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop" || true
+
+  # XDG Start Menu subfolder: "Suite Cedelia" (keeps Kickoff clean!)
+  install -dm755 "${pkgdir}/usr/share/desktop-directories" "${pkgdir}/etc/xdg/menus/applications-merged"
+  cat > "${pkgdir}/usr/share/desktop-directories/cedelia-suite.directory" <<'EOF'
+[Desktop Entry]
+Type=Directory
+Name=Suite Cedelia
+Comment=Applications natives Cedelia (Mail, Cloud, Pass, Alias, Calendar, Contacts, Maps)
+Icon=cedelia-browser
+EOF
+  cat > "${pkgdir}/etc/xdg/menus/applications-merged/cedelia-suite.menu" <<'EOF'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd">
+<Menu>
+  <Name>Applications</Name>
+  <Menu>
+    <Name>Suite Cedelia</Name>
+    <Directory>cedelia-suite.directory</Directory>
+    <Include>
+      <Category>CedeliaSuite</Category>
+    </Include>
+  </Menu>
+</Menu>
+EOF
 
   # KDE System Settings -> About this System branding (kcm-about-distrorc)
   install -dm755 "${pkgdir}/etc/xdg"
