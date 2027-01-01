@@ -19,4 +19,5 @@ file_permissions=(
   ["/usr/bin/cedelia-bridge"]="0:0:755"
   ["/usr/bin/shivaos-install"]="0:0:755"
   ["/usr/bin/shivaos-install-gui"]="0:0:755"
+  ["/usr/bin/shivaos-live-session"]="0:0:755"
 )

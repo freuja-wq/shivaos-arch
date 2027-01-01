@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=ShivaOS Arch Live Setup
+Exec=/usr/bin/shivaos-live-session
+Type=Application
+X-KDE-AutostartPhase=2
