@@ -22,6 +22,9 @@ libsecret
 pacman-contrib
 btrfs-progs
 snapper
+snap-pac
+grub-btrfs
+qt6-tools
 grub
 efibootmgr
 os-prober

@@ -1,10 +1,31 @@
 #!/usr/bin/env bash
-# Apply ShivaOS dark theme & wallpaper on the Arch Live desktop and open the OEM installer
+# Apply ShivaOS dark theme, wallpaper, Kickoff S icon on the Arch Live desktop and open the OEM installer
 if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
   plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
 fi
 if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f /usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg ]; then
   plasma-apply-wallpaperimage /usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg >/dev/null 2>&1 || true
+fi
+# Replace Kickoff Start button icon with ShivaOS curved vector S
+if command -v qdbus6 >/dev/null 2>&1; then
+  for _i in $(seq 1 15); do
+    qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1 && break
+    sleep 1
+  done
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+    panels().forEach(p => p.widgets().forEach(w => {
+      if (w.type === "org.kde.plasma.kickoff") {
+        w.currentConfigGroup = ["General"];
+        w.writeConfig("icon", "/usr/share/pixmaps/shivaos-plymouth.png");
+        w.reloadConfig();
+      }
+    }));
+  ' >/dev/null 2>&1 || true
+fi
+# Mark desktop launcher executable + trusted so KDE removes the warning badge
+if [ -f "${HOME}/Desktop/ShivaOS-Installer.desktop" ]; then
+  chmod +x "${HOME}/Desktop/ShivaOS-Installer.desktop" 2>/dev/null || true
+  command -v gio >/dev/null 2>&1 && gio set "${HOME}/Desktop/ShivaOS-Installer.desktop" metadata::trusted true 2>/dev/null || true
 fi
 if [ -x /usr/bin/shivaos-install-gui ]; then
   nohup /usr/bin/shivaos-install-gui >/dev/null 2>&1 &

@@ -50,7 +50,7 @@ mount -o compress=zstd,subvol=@snapshots "$P2" /mnt/.snapshots
 mount "$P1" /mnt/boot/efi
 
 echo "[3/5] Installation de la base Arch + KDE Plasma 6 + Gaming..."
-pacstrap -K /mnt base linux linux-firmware btrfs-progs snapper grub efibootmgr \
+pacstrap -K /mnt base linux linux-firmware btrfs-progs snapper snap-pac grub-btrfs qt6-tools grub efibootmgr \
   networkmanager sudo pipewire pipewire-pulse wireplumber \
   plasma-desktop plasma-nm plasma-pa kwin sddm konsole dolphin kate ark flatpak \
   python python-gobject python-cryptography gtk3 libsecret pacman-contrib \
@@ -83,7 +83,7 @@ cat > /etc/sddm.conf.d/shivaos-firstboot.conf <<'SDDM'
 User=shiva
 Session=plasma
 SDDM
-systemctl enable NetworkManager sddm
+systemctl enable NetworkManager sddm grub-btrfsd.service || systemctl enable NetworkManager sddm
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ShivaOS-Arch
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ShivaOS Arch"/' /etc/default/grub
 grub-mkconfig -o /boot/grub/grub.cfg

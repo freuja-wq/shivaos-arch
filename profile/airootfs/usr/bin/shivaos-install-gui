@@ -59,9 +59,16 @@ def list_disks():
 
 class InstallerWin(Gtk.Window):
     def __init__(self):
+        GLib.set_prgname("shivaos-installer")
         super().__init__(title="ShivaOS Arch — Installation OEM")
         self.set_default_size(640, 520)
         self.set_position(Gtk.WindowPosition.CENTER)
+        if os.path.isfile("/usr/share/pixmaps/shivaos-plymouth.png"):
+            try:
+                Gtk.Window.set_default_icon_from_file("/usr/share/pixmaps/shivaos-plymouth.png")
+                self.set_icon_from_file("/usr/share/pixmaps/shivaos-plymouth.png")
+            except Exception:
+                pass
 
         prov = Gtk.CssProvider()
         prov.load_from_data(CSS)
