@@ -67,6 +67,17 @@ treeview.view:selected {
     background-color: #ff4f1f;
     color: #ffffff;
 }
+menu > arrow,
+menu arrow {
+    background-color: #171b22;
+    color: #94a3b8;
+    min-height: 18px;
+}
+menu > arrow:hover,
+menu arrow:hover {
+    background-color: #242b38;
+    color: #ffffff;
+}
 .accent-bar {
     background-image: linear-gradient(90deg, #ff4f1f 0%, #ff824f 45%, #37c77f 100%);
     min-height: 3px;
