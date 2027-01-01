@@ -1,8 +1,8 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.2.9
+pkgver=45.3.0
 pkgrel=1
-pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
+pkgdesc="ShivaOS Arch Pure Gaming Portal, branding, 9-layout kxkbrc & CachyOS EAC helper"
 arch=('any')
 url="https://shivaos.com/"
 license=('GPL-3.0-or-later')
@@ -32,9 +32,6 @@ sha256sums=()
 package() {
   local root="${startdir}/../../profile/airootfs"
   install -Dm755 "${root}/usr/bin/shivaos-portal" "${pkgdir}/usr/bin/shivaos-portal"
-  install -Dm755 "${root}/usr/bin/cedelia-bridge" "${pkgdir}/usr/bin/cedelia-bridge"
-  install -Dm644 "${root}/usr/lib/systemd/user/cedelia-bridge.service" "${pkgdir}/usr/lib/systemd/user/cedelia-bridge.service"
-  install -Dm644 "${root}/usr/share/applications/cedelia-cloud-dolphin.desktop" "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop"
   install -Dm644 "${root}/usr/share/pixmaps/shivaos-logo.jpg" "${pkgdir}/usr/share/pixmaps/shivaos-logo.jpg"
   install -Dm644 "${root}/usr/share/pixmaps/shivaos-plymouth.png" "${pkgdir}/usr/share/pixmaps/shivaos-plymouth.png"
   install -Dm644 "${root}/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg" "${pkgdir}/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg"
@@ -46,7 +43,7 @@ package() {
   cat > "${pkgdir}/usr/share/applications/shivaos-portal.desktop" <<'EOF'
 [Desktop Entry]
 Name=ShivaOS Portal
-Comment=Assistant ShivaOS (Gaming, Streaming, Battle.net, Suite Cedelia)
+Comment=Assistant ShivaOS Arch (Gaming, Battle.net, Epic Games, Fortnite EAC)
 Exec=/usr/bin/shivaos-portal
 Icon=/usr/share/pixmaps/shivaos-plymouth.png
 Terminal=false
@@ -65,56 +62,7 @@ Type=Application
 Categories=Network;Chat;
 EOF
 
-  # 8 native Cedelia Suite web apps (--app via Cedelia Browser, no --no-sandbox!)
-  for spec in \
-    "cedelia-mail|Cedelia Mail|https://mail.cedelia.org/" \
-    "cedelia-cloud|Cedelia Cloud|https://cloud.cedelia.org/" \
-    "cedelia-pass|Cedelia Pass|https://pass.cedelia.org/" \
-    "cedelia-alias|Cedelia Alias|https://alias.cedelia.org/" \
-    "cedelia-auth|Cedelia Authenticator|https://auth.cedelia.org/" \
-    "cedelia-calendar|Cedelia Calendar|https://calendar.cedelia.org/" \
-    "cedelia-contacts|Cedelia Contacts|https://contacts.cedelia.org/" \
-    "cedelia-maps|Cedelia Maps|https://maps.cedelia.org/"; do
-    IFS='|' read -r id name url <<< "$spec"
-    cat > "${pkgdir}/usr/share/applications/${id}.desktop" <<EOF
-[Desktop Entry]
-Name=${name}
-Comment=${name} (Suite Cedelia)
-Exec=cedelia-browser --app=${url} --ozone-platform-hint=auto
-Icon=cedelia-browser
-Terminal=false
-Type=Application
-Categories=CedeliaSuite;
-EOF
-  done
-
-  # Use standard cloud folder icon + Suite Cedelia menu folder for Cedelia Cloud (Dolphin)
-  sed -i 's|^Icon=.*|Icon=folder-cloud|' "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop" || true
-  sed -i 's|^Categories=.*|Categories=CedeliaSuite;|' "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop" || true
-
-  # XDG Start Menu subfolder: "Suite Cedelia" (keeps Kickoff clean!)
-  install -dm755 "${pkgdir}/usr/share/desktop-directories" "${pkgdir}/etc/xdg/menus/applications-merged"
-  cat > "${pkgdir}/usr/share/desktop-directories/cedelia-suite.directory" <<'EOF'
-[Desktop Entry]
-Type=Directory
-Name=Suite Cedelia
-Comment=Applications natives Cedelia (Mail, Cloud, Pass, Alias, Calendar, Contacts, Maps)
-Icon=cedelia-browser
-EOF
-  cat > "${pkgdir}/etc/xdg/menus/applications-merged/cedelia-suite.menu" <<'EOF'
-<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
-  "http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd">
-<Menu>
-  <Name>Applications</Name>
-  <Menu>
-    <Name>Suite Cedelia</Name>
-    <Directory>cedelia-suite.directory</Directory>
-    <Include>
-      <Category>CedeliaSuite</Category>
-    </Include>
-  </Menu>
-</Menu>
-EOF
+  # Pure Gaming Arch edition keeps only Cedelia Browser (no 8 web apps, no Bridge, no Suite Cedelia folder)
 
   # KDE System Settings -> About this System branding (kcm-about-distrorc)
   install -dm755 "${pkgdir}/etc/xdg"

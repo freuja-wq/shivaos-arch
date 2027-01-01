@@ -622,10 +622,10 @@ class ShivaPortal(Gtk.Window):
         side.pack_start(brand, False, False, 0)
 
         nav_items = [
-            ("Accueil", "nav-btn-active", lambda _w: None),
-            ("Gaming & Live", "", self.on_install_gaming),
-            ("Suite Cedelia  ·  BÊTA", "nav-btn-ced", self.on_cedelia_suite),
-            ("Système & Kernel", "", self.on_kernel),
+            ("Accueil Gaming", "nav-btn-active", lambda _w: None),
+            ("Launchers & Jeux", "", self.on_install_gaming),
+            ("Streaming & Live", "", self.on_install_streaming),
+            ("Système & Rollback", "", self.on_kernel),
             ("Langue & Clavier", "", self.on_kde_region),
             ("Annonces & Wiki", "", self.on_announcements),
         ]
@@ -639,17 +639,16 @@ class ShivaPortal(Gtk.Window):
             for child in nb.get_children():
                 child.set_xalign(0.0)
             nb.connect("clicked", handler)
-            if n_lbl == "Système & Kernel":
+            if "Système" in n_lbl:
                 self.sys_nav_btn = nb
             side.pack_start(nb, False, False, 0)
 
-        # Bridge status card in sidebar bottom
+        # Snapper + GRUB status card in sidebar bottom
         bridge_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         bridge_box.get_style_context().add_class("bridge-box")
-        bridge_on = self._is_bridge_active()
-        bt = Gtk.Label(label="● Cedelia Bridge actif" if bridge_on else "○ Cedelia Bridge prêt", xalign=0)
+        bt = Gtk.Label(label="● Snapper + GRUB actif", xalign=0)
         bt.get_style_context().add_class("bridge-title")
-        bs = Gtk.Label(label="Cloud chiffré AES-256-GCM\nPrêt dans Dolphin", xalign=0)
+        bs = Gtk.Label(label="Rollback auto avant\nchaque pacman -Syu", xalign=0)
         bs.set_line_wrap(True)
         bs.get_style_context().add_class("bridge-sub")
         bridge_box.pack_start(bt, False, False, 0)
@@ -697,20 +696,20 @@ class ShivaPortal(Gtk.Window):
         self.acct_btn = acct_btn
         main.pack_start(header, False, False, 0)
 
-        # Hero banner
+        # Hero banner (Pure Gaming Arch)
         hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         hero.get_style_context().add_class("hero")
         hl = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        ht = Gtk.Label(label="Un seul compte. Tout ton écosystème.", xalign=0)
+        ht = Gtk.Label(label="Arch Linux pure. Zéro blabla. Prête pour le jeu.", xalign=0)
         ht.get_style_context().add_class("hero-title")
         hd = Gtk.Label(
-            label="Connecte ton compte Cedelia une seule fois pour synchroniser ton avatar KDE, Mail, Cloud chiffré dans Dolphin, Agenda, Contacts et le forum ShivaOS.",
+            label="Steam, Lutris, umu-launcher, GameMode, MangoHud, Gamescope, CachyOS EAC et Cedelia Browser prêts dès le boot.",
             xalign=0,
         )
         hd.set_line_wrap(True)
         hd.get_style_context().add_class("hero-desc")
         stats = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        for st in ("Cedelia Browser 1.0.0 Stable", "8 apps natives KDE", "9 langues"):
+        for st in ("Cedelia Browser 1.0.1", "Btrfs + Rollback", "Vulkan lib32", "CachyOS EAC"):
             sp = Gtk.Label(label=st)
             sp.get_style_context().add_class("hero-stat")
             stats.pack_start(sp, False, False, 0)
@@ -719,10 +718,10 @@ class ShivaPortal(Gtk.Window):
         hl.pack_start(stats, False, False, 2)
         hero.pack_start(hl, True, True, 0)
 
-        hero_btn = Gtk.Button(label="Gérer mon compte" if self.acct_connected else "Continuer avec Cedelia")
+        hero_btn = Gtk.Button(label="Tout mettre à jour")
         hero_btn.set_valign(Gtk.Align.CENTER)
-        hero_btn.get_style_context().add_class("btn-emerald")
-        hero_btn.connect("clicked", self.on_account_dialog)
+        hero_btn.get_style_context().add_class("btn-primary")
+        hero_btn.connect("clicked", self.on_upgrade)
         hero.pack_end(hero_btn, False, False, 0)
         main.pack_start(hero, False, False, 0)
 
@@ -752,28 +751,27 @@ class ShivaPortal(Gtk.Window):
             False,
         )
         c_bnet = self.make_card(
-            self.t["c3_t"], "Battle.net (D3D Extras auto) & Epic Games Launcher (Linux Preview officiel).",
-            "D3D Extras + Epic", False,
+            "Battle.net & Epic",
+            "Battle.net (D3D Extras + umu auto), Epic Games Linux Preview & Fortnite EAC.",
+            "● Prêt", True,
             [
-                (self.t["launch"], "primary", self.on_battlenet),
+                ("Battle.net", "primary", self.on_battlenet),
                 ("Epic Games", "secondary", self.on_epic_games),
+                ("Fortnite EAC", "chip", self.on_cachyos_eac),
             ],
             False,
         )
-        ced_badge = "● Connecté · Bêta" if self.acct_connected else ("● Cedelia prêt · Bêta" if ced_ok else "BÊTA")
         c_ced = self.make_card(
-            "Suite Cedelia  BÊTA",
-            "Apps natives, Mail/DAV auto (MDP d'application révocable) & Cloud dans Dolphin.",
-            ced_badge, ced_ok or self.acct_connected,
+            "Autres Launchers",
+            "Heroic (GOG/Epic), Bottles, Prism Launcher (Minecraft) & RetroArch.",
+            "1 clic", False,
             [
-                ("Mail", "chip", lambda _w: launch_ced_app("https://mail.cedelia.org/")),
-                ("Cloud", "chip", lambda _w: launch_ced_app("https://cloud.cedelia.org/")),
-                ("Pass", "chip", lambda _w: launch_ced_app("https://pass.cedelia.org/")),
-                ("Dolphin", "chip", lambda _w: subprocess.Popen(["dolphin", "dav://127.0.0.1:4242/"])),
-                ("Saves", "chip", self.on_cloud_saves),
-                ("Thunderbird auto", "secondary", self.on_cedelia_suite),
+                ("Installer", "primary", self.on_install_gaming),
+                ("Heroic", "chip", lambda _w: subprocess.Popen(["flatpak", "run", "com.heroicgameslauncher.hgl"])),
+                ("Bottles", "chip", lambda _w: subprocess.Popen(["flatpak", "run", "com.usebottles.bottles"])),
+                ("Prism", "chip", lambda _w: subprocess.Popen(["flatpak", "run", "org.prismlauncher.PrismLauncher"])),
             ],
-            True,
+            False,
         )
         c_stream = self.make_card(
             "Pack Streaming & Live", "OBS Studio, Vesktop, Moonlight, Chiaki-ng & statut live Twitch.",
@@ -1344,6 +1342,29 @@ class ShivaPortal(Gtk.Window):
         dlg.show_all()
         dlg.run()
         dlg.destroy()
+
+    def on_cachyos_eac(self, _w):
+        script = (
+            "echo '=== CachyOS EAC (Fortnite / Easy Anti-Cheat Linux v2) ==='; "
+            "echo 'Prerequis BIOS : Secure Boot + TPM 2.0 + IOMMU actives.'; "
+            "echo ''; "
+            "if ! command -v eac-setup >/dev/null 2>&1; then "
+            "  echo '[1/2] Installation du depot officiel CachyOS...'; "
+            "  rm -rf /tmp/cachyos-repo && mkdir -p /tmp/cachyos-repo && cd /tmp/cachyos-repo && "
+            "  curl -fL https://mirror.cachyos.org/cachyos-repo.tar.xz -o cachyos-repo.tar.xz && "
+            "  tar xvf cachyos-repo.tar.xz && cd cachyos-repo && sudo ./cachyos-repo.sh && "
+            "  echo '[2/2] Installation de linux-cachyos-eac + cachyos-settings...'; "
+            "  sudo pacman -S --needed linux-cachyos-eac linux-cachyos-eac-headers cachyos-settings; "
+            "fi; "
+            "echo ''; "
+            "echo 'Lancement de sudo eac-setup (suis les instructions a l ecran)...'; "
+            "sudo eac-setup || true; "
+            "echo ''; "
+            "eac-status || true; "
+            "read -rp 'Appuie sur Entree pour fermer...' _"
+        )
+        subprocess.Popen(["konsole", "-e", "bash", "-c", script])
+        self.set_status("CachyOS EAC (Fortnite) ouvert dans Konsole")
 
     def on_epic_games(self, _w):
         app_path = os.path.expanduser("~/.local/bin/EpicGamesLauncher.AppImage")
