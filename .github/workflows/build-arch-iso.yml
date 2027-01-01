@@ -30,7 +30,7 @@ jobs:
               cp -f /profile/pacman.conf /tmp/build-profile/pacman.conf
               cp -f /profile/packages.x86_64 /tmp/build-profile/packages.x86_64
               cp -f /profile/profiledef.sh /tmp/build-profile/profiledef.sh
-              chmod +x /tmp/build-profile/airootfs/usr/bin/shivaos-install /tmp/build-profile/airootfs/usr/bin/shivaos-install-gui /tmp/build-profile/airootfs/usr/bin/shivaos-live-session /tmp/build-profile/airootfs/usr/bin/shivaos-portal /tmp/build-profile/airootfs/usr/bin/cedelia-bridge
+              chmod +x /tmp/build-profile/airootfs/usr/bin/shivaos-install /tmp/build-profile/airootfs/usr/bin/shivaos-install-gui /tmp/build-profile/airootfs/usr/bin/shivaos-live-session /tmp/build-profile/airootfs/usr/bin/shivaos-portal /tmp/build-profile/airootfs/usr/bin/cedelia-bridge /tmp/build-profile/airootfs/etc/skel/Desktop/ShivaOS-Installer.desktop
               ln -sf /usr/lib/systemd/system/sddm.service /tmp/build-profile/airootfs/etc/systemd/system/display-manager.service
               # Ensure non-root live user "shiva" (password: shiva) with passwordless sudo for SDDM Plasma Wayland autologin
               HASH="$(openssl passwd -6 shiva)"
