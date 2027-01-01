@@ -237,22 +237,24 @@ menu arrow:hover {
     color: #949dae;
 }
 .pill-ok {
-    background-color: rgba(55, 199, 127, 0.15);
-    border: 1px solid rgba(55, 199, 127, 0.45);
+    background-image: none;
+    background-color: rgba(55, 199, 127, 0.16);
+    border: 1px solid rgba(55, 199, 127, 0.50);
     border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 10px;
+    padding: 3px 10px;
+    font-size: 10.5px;
     font-weight: 700;
     color: #7de5ad;
 }
 .pill-warn {
-    background-color: rgba(255, 79, 31, 0.18);
-    border: 1px solid rgba(255, 107, 64, 0.55);
+    background-image: none;
+    background-color: rgba(255, 79, 31, 0.22);
+    border: 1px solid rgba(255, 107, 64, 0.65);
     border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 10px;
+    padding: 3px 10px;
+    font-size: 10.5px;
     font-weight: 700;
-    color: #ff9c7a;
+    color: #ffb094;
 }
 .pill-muted {
     background-color: #1b1f26;
@@ -750,9 +752,12 @@ class ShivaPortal(Gtk.Window):
             False,
         )
         c_bnet = self.make_card(
-            self.t["c3_t"], "Installe automatiquement D3D Extras puis lance Blizzard dans Lutris.",
-            "D3D Extras auto", False,
-            [(self.t["launch"], "primary", self.on_battlenet)],
+            self.t["c3_t"], "Battle.net (D3D Extras auto) & Epic Games Launcher (Linux Preview officiel).",
+            "D3D Extras + Epic", False,
+            [
+                (self.t["launch"], "primary", self.on_battlenet),
+                ("Epic Games", "secondary", self.on_epic_games),
+            ],
             False,
         )
         ced_badge = "● Connecté · Bêta" if self.acct_connected else ("● Cedelia prêt · Bêta" if ced_ok else "BÊTA")
@@ -1339,6 +1344,34 @@ class ShivaPortal(Gtk.Window):
         dlg.show_all()
         dlg.run()
         dlg.destroy()
+
+    def on_epic_games(self, _w):
+        app_path = os.path.expanduser("~/.local/bin/EpicGamesLauncher.AppImage")
+        if os.path.isfile(app_path) and os.access(app_path, os.X_OK):
+            subprocess.Popen([app_path])
+            self.set_status("Epic Games Launcher (Linux Preview)")
+            return
+        url = "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.AppImage"
+        cmd = [
+            "bash", "-c",
+            "set -e\n"
+            "mkdir -p ~/.local/bin ~/.local/share/applications\n"
+            "echo 'Telechargement de Epic Games Launcher (Linux Preview officiel)...'\n"
+            f"curl -fL --progress-bar '{url}' -o '{app_path}'\n"
+            f"chmod +x '{app_path}'\n"
+            "cat > ~/.local/share/applications/epic-games-launcher.desktop <<'EOF'\n"
+            "[Desktop Entry]\n"
+            "Name=Epic Games Launcher (Preview)\n"
+            "Comment=Client officiel Epic Games pour Linux\n"
+            f"Exec={app_path}\n"
+            "Icon=lutris\n"
+            "Terminal=false\n"
+            "Type=Application\n"
+            "Categories=Game;\n"
+            "EOF\n"
+            f"nohup '{app_path}' >/dev/null 2>&1 &\n",
+        ]
+        self.run_bg("Epic Games Launcher", cmd, "Epic Games installe & lance !", "Telecharge sur launcher.epicgames.com")
 
     def on_battlenet(self, _w):
         d3d_dir = os.path.expanduser("~/.local/share/lutris/runtime/d3d_extras")
