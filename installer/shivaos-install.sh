@@ -49,24 +49,19 @@ mount -o compress=zstd,subvol=@home "$P2" /mnt/home
 mount -o compress=zstd,subvol=@snapshots "$P2" /mnt/.snapshots
 mount "$P1" /mnt/boot/efi
 
-echo "[3/5] Installation de la base Arch + KDE Plasma 6 + Gaming..."
-pacstrap -K /mnt base linux linux-firmware btrfs-progs snapper snap-pac grub-btrfs qt6-tools grub efibootmgr \
+echo "[3/5] Installation de la base Arch + KDE Plasma 6 + Gaming + ShivaOS..."
+pacstrap -C /etc/pacman.conf -K /mnt base linux linux-firmware btrfs-progs snapper snap-pac grub-btrfs qt6-tools grub efibootmgr \
   networkmanager sudo pipewire pipewire-pulse wireplumber \
   plasma-desktop plasma-nm plasma-pa kwin sddm konsole dolphin kate ark flatpak \
   python python-gobject python-cryptography gtk3 libsecret pacman-contrib \
   mesa vulkan-radeon vulkan-intel lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel \
-  steam lutris gamemode mangohud gamescope
+  steam lutris gamemode mangohud gamescope \
+  shivaos-core cedelia-browser-bin
 
 genfstab -U /mnt >> /mnt/etc/fstab
 
-echo "[4/5] Copie du branding ShivaOS, Portal, Bridge & 9 claviers..."
-cp -a /usr/bin/shivaos-portal /mnt/usr/bin/shivaos-portal
-cp -a /usr/bin/cedelia-bridge /mnt/usr/bin/cedelia-bridge
-cp -a /usr/lib/systemd/user/cedelia-bridge.service /mnt/usr/lib/systemd/user/
-cp -a /usr/share/pixmaps/shivaos-* /mnt/usr/share/pixmaps/
-cp -a /usr/share/wallpapers/ShivaOS /mnt/usr/share/wallpapers/
-cp -a /usr/share/icons/hicolor/scalable/apps/shivaos-discord.svg /mnt/usr/share/icons/hicolor/scalable/apps/
-cp -a /etc/skel/.config/kxkbrc /mnt/etc/skel/.config/kxkbrc
+echo "[4/5] Configuration du dépôt [shivaos] & [multilib] pour les futures MAJ pacman -Syu..."
+cp -f /etc/pacman.conf /mnt/etc/pacman.conf
 
 echo "[5/5] Configuration OEM (shiva/shiva + autologin Wizard + GRUB)..."
 arch-chroot /mnt bash -euo pipefail <<'CHROOT'

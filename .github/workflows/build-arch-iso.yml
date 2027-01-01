@@ -26,11 +26,23 @@ jobs:
               cp -a /usr/share/archiso/configs/releng/. /tmp/build-profile/
               cp -af /profile/. /tmp/build-profile/
               cp -f /installer/shivaos-install.sh /tmp/build-profile/airootfs/usr/bin/shivaos-install
-              # Enable multilib + KDE + Gaming packages cleanly
+              # Enable multilib + [shivaos] repo + KDE + Gaming packages cleanly
               cp -f /profile/pacman.conf /tmp/build-profile/pacman.conf
+              cp -f /profile/pacman.conf /tmp/build-profile/airootfs/etc/pacman.conf
               cp -f /profile/packages.x86_64 /tmp/build-profile/packages.x86_64
               cp -f /profile/profiledef.sh /tmp/build-profile/profiledef.sh
-              chmod +x /tmp/build-profile/airootfs/usr/bin/shivaos-install /tmp/build-profile/airootfs/usr/bin/shivaos-install-gui /tmp/build-profile/airootfs/usr/bin/shivaos-live-session /tmp/build-profile/airootfs/usr/bin/shivaos-portal /tmp/build-profile/airootfs/usr/bin/cedelia-bridge /tmp/build-profile/airootfs/etc/skel/Desktop/ShivaOS-Installer.desktop
+              # Remove files now owned by the shivaos-core pacman package to avoid file conflicts
+              rm -f \
+                /tmp/build-profile/airootfs/usr/bin/shivaos-portal \
+                /tmp/build-profile/airootfs/usr/bin/cedelia-bridge \
+                /tmp/build-profile/airootfs/usr/lib/systemd/user/cedelia-bridge.service \
+                /tmp/build-profile/airootfs/usr/share/applications/cedelia-cloud-dolphin.desktop \
+                /tmp/build-profile/airootfs/usr/share/pixmaps/shivaos-logo.jpg \
+                /tmp/build-profile/airootfs/usr/share/pixmaps/shivaos-plymouth.png \
+                /tmp/build-profile/airootfs/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg \
+                /tmp/build-profile/airootfs/usr/share/icons/hicolor/scalable/apps/shivaos-discord.svg \
+                /tmp/build-profile/airootfs/etc/skel/.config/kxkbrc
+              chmod +x /tmp/build-profile/airootfs/usr/bin/shivaos-install /tmp/build-profile/airootfs/usr/bin/shivaos-install-gui /tmp/build-profile/airootfs/usr/bin/shivaos-live-session /tmp/build-profile/airootfs/etc/skel/Desktop/ShivaOS-Installer.desktop
               ln -sf /usr/lib/systemd/system/sddm.service /tmp/build-profile/airootfs/etc/systemd/system/display-manager.service
               # Ensure non-root live user "shiva" (password: shiva) with passwordless sudo for SDDM Plasma Wayland autologin
               HASH="$(openssl passwd -6 shiva)"

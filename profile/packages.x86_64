@@ -72,6 +72,9 @@ lib32-mangohud
 gamescope
 wine-staging
 winetricks
+# ShivaOS Arch native repository ([shivaos])
+shivaos-core
+cedelia-browser-bin
 # Installer & boot helpers
 syslinux
 mkinitcpio-archiso
