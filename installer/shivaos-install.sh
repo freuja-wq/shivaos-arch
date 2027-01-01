@@ -55,7 +55,7 @@ pacstrap -C /etc/pacman.conf -K /mnt base linux linux-firmware btrfs-progs snapp
   plasma-desktop plasma-nm plasma-pa kwin sddm konsole dolphin kate ark discover spectacle flatpak noto-fonts noto-fonts-cjk noto-fonts-emoji \
   python python-gobject python-cryptography gtk3 libsecret pacman-contrib \
   mesa vulkan-radeon vulkan-intel lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel \
-  steam lutris gamemode mangohud gamescope \
+  steam lutris umu-launcher gamemode mangohud gamescope \
   shivaos-core cedelia-browser-bin
 
 genfstab -U /mnt >> /mnt/etc/fstab
