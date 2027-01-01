@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.2.1
+pkgver=45.2.2
 pkgrel=1
 pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
 arch=('any')
@@ -139,6 +139,29 @@ EOF
 }
 EOF
 
+  # Native Plasma 6 "Dark Liquid" defaults: subtle KWin Blur + translucent BreezeDark + clean rounded corners
+  install -dm755 "${pkgdir}/etc/skel/.config"
+  cat > "${pkgdir}/etc/skel/.config/kwinrc" <<'EOF'
+[Plugins]
+blurEnabled=true
+contrastEnabled=true
+
+[Effect-blur]
+BlurStrength=7
+NoiseStrength=2
+
+[Windows]
+RollOverDesktops=true
+EOF
+
+  cat > "${pkgdir}/etc/skel/.config/plasmarc" <<'EOF'
+[Theme]
+name=default
+
+[AdaptiveTransparency]
+enabled=true
+EOF
+
   # First-boot branding autostart (safe for installed systems)
   install -dm755 "${pkgdir}/etc/xdg/autostart"
   cat > "${pkgdir}/etc/xdg/autostart/shivaos-firstboot-kde.desktop" <<'EOF'
@@ -166,13 +189,18 @@ if command -v qdbus6 >/dev/null 2>&1; then
     sleep 1
   done
   qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-    panels().forEach(p => p.widgets().forEach(w => {
-      if (w.type === "org.kde.plasma.kickoff") {
-        w.currentConfigGroup = ["General"];
-        w.writeConfig("icon", "/usr/share/pixmaps/shivaos-plymouth.png");
-        w.reloadConfig();
-      }
-    }));
+    panels().forEach(p => {
+      p.floating = true;
+      p.height = 44;
+      p.hiding = "none";
+      p.widgets().forEach(w => {
+        if (w.type === "org.kde.plasma.kickoff") {
+          w.currentConfigGroup = ["General"];
+          w.writeConfig("icon", "/usr/share/pixmaps/shivaos-plymouth.png");
+          w.reloadConfig();
+        }
+      });
+    });
   ' >/dev/null 2>&1 || true
 fi
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Desktop")"

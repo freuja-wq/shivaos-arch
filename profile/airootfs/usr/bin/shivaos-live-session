@@ -13,13 +13,18 @@ if command -v qdbus6 >/dev/null 2>&1; then
     sleep 1
   done
   qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-    panels().forEach(p => p.widgets().forEach(w => {
-      if (w.type === "org.kde.plasma.kickoff") {
-        w.currentConfigGroup = ["General"];
-        w.writeConfig("icon", "/usr/share/pixmaps/shivaos-plymouth.png");
-        w.reloadConfig();
-      }
-    }));
+    panels().forEach(p => {
+      p.floating = true;
+      p.height = 44;
+      p.hiding = "none";
+      p.widgets().forEach(w => {
+        if (w.type === "org.kde.plasma.kickoff") {
+          w.currentConfigGroup = ["General"];
+          w.writeConfig("icon", "/usr/share/pixmaps/shivaos-plymouth.png");
+          w.reloadConfig();
+        }
+      });
+    });
   ' >/dev/null 2>&1 || true
 fi
 # Mark desktop launcher executable + trusted so KDE removes the warning badge
