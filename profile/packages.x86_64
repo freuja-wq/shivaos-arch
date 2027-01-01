@@ -69,7 +69,9 @@ lib32-mangohud
 gamescope
 wine-staging
 winetricks
-# Installer helpers
+# Installer & boot helpers
+syslinux
+mkinitcpio-archiso
 parted
 arch-install-scripts
 gptfdisk
