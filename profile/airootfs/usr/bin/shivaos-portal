@@ -869,7 +869,8 @@ class ShivaPortal(Gtk.Window):
         if not has_update:
             try:
                 import io, tarfile, urllib.request
-                data = urllib.request.urlopen("https://shivaos.com/arch/x86_64/shivaos.db", timeout=10).read()
+                req = urllib.request.Request("https://shivaos.com/arch/x86_64/shivaos.db", headers={"User-Agent": "ShivaOS-Portal/1.0"})
+                data = urllib.request.urlopen(req, timeout=10).read()
                 with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
                     for m in tf.getmembers():
                         if m.name.endswith("/desc"):

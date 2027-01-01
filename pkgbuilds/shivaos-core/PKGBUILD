@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.3.1
+pkgver=45.3.2
 pkgrel=1
 pkgdesc="ShivaOS Arch Pure Gaming Portal, branding, 9-layout kxkbrc & CachyOS EAC helper"
 arch=('any')
