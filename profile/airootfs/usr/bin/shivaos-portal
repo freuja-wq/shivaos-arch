@@ -682,6 +682,13 @@ class ShivaPortal(Gtk.Window):
         kver.get_style_context().add_class("ver-pill")
         header.pack_end(kver, False, False, 0)
 
+        self.top_upd_btn = Gtk.Button(label="○ Vérif...")
+        self.top_upd_btn.set_valign(Gtk.Align.CENTER)
+        self.top_upd_btn.get_style_context().add_class("pill")
+        self.top_upd_btn.get_style_context().add_class("pill-muted")
+        self.top_upd_btn.connect("clicked", self.on_upgrade)
+        header.pack_end(self.top_upd_btn, False, False, 0)
+
         acct_btn = self.build_account_button()
         acct_btn.set_valign(Gtk.Align.CENTER)
         header.pack_end(acct_btn, False, False, 0)
@@ -857,6 +864,17 @@ class ShivaPortal(Gtk.Window):
             has_update = False
 
         def apply_badge():
+            if getattr(self, "top_upd_btn", None):
+                tctx = self.top_upd_btn.get_style_context()
+                tctx.remove_class("pill-muted")
+                tctx.remove_class("pill-ok")
+                tctx.remove_class("pill-warn")
+                if has_update:
+                    self.top_upd_btn.set_label("● Mise à jour dispo")
+                    tctx.add_class("pill-warn")
+                else:
+                    self.top_upd_btn.set_label("● À jour")
+                    tctx.add_class("pill-ok")
             if not self.upd_pill:
                 return
             ctx = self.upd_pill.get_style_context()
