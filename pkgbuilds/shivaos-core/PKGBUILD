@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.2.3
+pkgver=45.2.4
 pkgrel=1
 pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
 arch=('any')
@@ -77,12 +77,15 @@ EOF
 Name=${name}
 Comment=${name} (Suite Cedelia)
 Exec=cedelia-browser --app=${url} --ozone-platform-hint=auto
-Icon=/usr/share/pixmaps/shivaos-plymouth.png
+Icon=cedelia-browser
 Terminal=false
 Type=Application
 Categories=Network;Office;
 EOF
   done
+
+  # Use standard cloud folder icon for Cedelia Cloud (Dolphin)
+  sed -i 's|^Icon=.*|Icon=folder-cloud|' "${pkgdir}/usr/share/applications/cedelia-cloud-dolphin.desktop" || true
 
   # KDE System Settings -> About this System branding (kcm-about-distrorc)
   install -dm755 "${pkgdir}/etc/xdg"
