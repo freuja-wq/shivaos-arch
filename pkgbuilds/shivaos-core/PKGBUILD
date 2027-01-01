@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.2.0
+pkgver=45.2.1
 pkgrel=1
 pkgdesc="ShivaOS Arch core branding, Portal v7, Wizard, Cedelia Bridge v0.2 & 9-layout kxkbrc"
 arch=('any')
@@ -59,6 +59,84 @@ Icon=shivaos-discord
 Terminal=false
 Type=Application
 Categories=Network;Chat;
+EOF
+
+  # 8 native Cedelia Suite web apps (--app via Cedelia Browser, no --no-sandbox!)
+  for spec in \
+    "cedelia-mail|Cedelia Mail|https://mail.cedelia.org/" \
+    "cedelia-cloud|Cedelia Cloud|https://cloud.cedelia.org/" \
+    "cedelia-pass|Cedelia Pass|https://pass.cedelia.org/" \
+    "cedelia-alias|Cedelia Alias|https://alias.cedelia.org/" \
+    "cedelia-auth|Cedelia Authenticator|https://auth.cedelia.org/" \
+    "cedelia-calendar|Cedelia Calendar|https://calendar.cedelia.org/" \
+    "cedelia-contacts|Cedelia Contacts|https://contacts.cedelia.org/" \
+    "cedelia-maps|Cedelia Maps|https://maps.cedelia.org/"; do
+    IFS='|' read -r id name url <<< "$spec"
+    cat > "${pkgdir}/usr/share/applications/${id}.desktop" <<EOF
+[Desktop Entry]
+Name=${name}
+Comment=${name} (Suite Cedelia)
+Exec=cedelia-browser --app=${url} --ozone-platform-hint=auto
+Icon=/usr/share/pixmaps/shivaos-plymouth.png
+Terminal=false
+Type=Application
+Categories=Network;Office;
+EOF
+  done
+
+  # KDE System Settings -> About this System branding (kcm-about-distrorc)
+  install -dm755 "${pkgdir}/etc/xdg"
+  cat > "${pkgdir}/etc/xdg/kcm-about-distrorc" <<'EOF'
+[General]
+LogoPath=/usr/share/pixmaps/shivaos-plymouth.png
+Website=https://shivaos.com/
+Variant=Arch Linux · KDE Plasma 6 Wayland Gaming
+UseOSReleaseVersion=false
+EOF
+
+  # Terminal banner / MOTD
+  install -dm755 "${pkgdir}/etc/profile.d"
+  cat > "${pkgdir}/etc/profile.d/shivaos-motd.sh" <<'EOF'
+case $- in
+  *i*)
+    printf '\n\033[1;38;5;202mSHIVAOS ARCH\033[0m — Arch Linux KDE Plasma 6 Gaming (pacman + Btrfs)\n'
+    printf '────────────────────────────────────────────────────────────\n'
+    printf '\033[38;5;202mshivaos-portal\033[0m     Assistant graphique (Gaming, Battle.net, Cedelia)\n'
+    printf '\033[38;5;202mcedelia-browser\033[0m    Navigateur officiel Cedelia (stable)\n'
+    printf '\033[38;5;202mfastfetch\033[0m          Infos système, GPU, Vulkan & noyau\n'
+    printf '\033[38;5;202msudo pacman -Syu\033[0m   Mise à jour complète + snapshot Btrfs GRUB\n'
+    printf '────────────────────────────────────────────────────────────\n'
+    printf 'Site : https://shivaos.com   Wiki : https://shivaos.com/wiki.html\n'
+    printf 'Discord : https://discord.gg/GcjZeYh77C\n\n'
+    ;;
+esac
+EOF
+
+  # fastfetch default config
+  install -dm755 "${pkgdir}/etc/skel/.config/fastfetch"
+  cat > "${pkgdir}/etc/skel/.config/fastfetch/config.jsonc" <<'EOF'
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "auto",
+    "color": { "1": "38;5;202", "2": "white" }
+  },
+  "modules": [
+    "title",
+    "separator",
+    "os",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "de",
+    "wm",
+    "cpu",
+    "gpu",
+    "memory",
+    "disk"
+  ]
+}
 EOF
 
   # First-boot branding autostart (safe for installed systems)
