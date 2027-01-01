@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.3.0
+pkgver=45.3.1
 pkgrel=1
 pkgdesc="ShivaOS Arch Pure Gaming Portal, branding, 9-layout kxkbrc & CachyOS EAC helper"
 arch=('any')
@@ -63,6 +63,15 @@ Categories=Network;Chat;
 EOF
 
   # Pure Gaming Arch edition keeps only Cedelia Browser (no 8 web apps, no Bridge, no Suite Cedelia folder)
+
+  # Gaming sysctl tuning (Proton/DirectX map count, split lock, BBR)
+  install -dm755 "${pkgdir}/etc/sysctl.d"
+  cat > "${pkgdir}/etc/sysctl.d/99-shivaos-gaming.conf" <<'EOF'
+vm.max_map_count = 2147483642
+kernel.split_lock_mitigate = 0
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+EOF
 
   # KDE System Settings -> About this System branding (kcm-about-distrorc)
   install -dm755 "${pkgdir}/etc/xdg"
