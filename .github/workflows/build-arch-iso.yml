@@ -37,8 +37,7 @@ jobs:
               echo "shiva:x:1000:1000:ShivaOS Live:/home/shiva:/bin/bash" >> /tmp/build-profile/airootfs/etc/passwd
               echo "shiva:${HASH}:19700:0:99999:7:::" >> /tmp/build-profile/airootfs/etc/shadow
               echo "shiva:x:1000:" >> /tmp/build-profile/airootfs/etc/group
-              sed -i 's/^wheel:\([^:]*\):\([^:]*\):$/wheel:\1:\2:shiva/; s/^wheel:\([^:]*\):\([^:]*\):\(..*\)$/wheel:\1:\2:\3,shiva/' /tmp/build-profile/airootfs/etc/group
-              if ! grep -q '^wheel:' /tmp/build-profile/airootfs/etc/group; then echo "wheel:x:998:shiva" >> /tmp/build-profile/airootfs/etc/group; fi
+              if ! grep -q "^wheel:" /tmp/build-profile/airootfs/etc/group; then echo "wheel:x:998:shiva" >> /tmp/build-profile/airootfs/etc/group; fi
               mkdir -p /tmp/build-profile/airootfs/etc/sudoers.d /tmp/build-profile/airootfs/home/shiva
               echo "shiva ALL=(ALL:ALL) NOPASSWD: ALL" > /tmp/build-profile/airootfs/etc/sudoers.d/10-shiva-live
               chmod 440 /tmp/build-profile/airootfs/etc/sudoers.d/10-shiva-live
