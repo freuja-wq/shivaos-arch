@@ -17,7 +17,7 @@ jobs:
           mkdir -p out work
           docker run --rm --privileged \
             -v "$(pwd)/profile:/profile:ro" \
-            -v "$(pwd)/installer/shivaos-install.sh:/profile/airootfs/usr/bin/shivaos-install:ro" \
+            -v "$(pwd)/installer:/installer:ro" \
             -v "$(pwd)/out:/out" \
             -v "$(pwd)/work:/work" \
             archlinux:latest bash -euo pipefail -c '
@@ -25,6 +25,7 @@ jobs:
               mkdir -p /tmp/build-profile
               cp -a /usr/share/archiso/configs/releng/. /tmp/build-profile/
               cp -af /profile/. /tmp/build-profile/
+              cp -f /installer/shivaos-install.sh /tmp/build-profile/airootfs/usr/bin/shivaos-install
               # Enable multilib + KDE + Gaming packages cleanly
               cp -f /profile/pacman.conf /tmp/build-profile/pacman.conf
               cp -f /profile/packages.x86_64 /tmp/build-profile/packages.x86_64
