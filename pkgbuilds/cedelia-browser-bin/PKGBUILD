@@ -2,8 +2,8 @@
 # Repackages the latest official Cedelia Browser RPM (stable) for Arch Linux
 # WITHOUT touching sandbox permissions (keeps chrome-sandbox 4755 root:root).
 pkgname=cedelia-browser-bin
-pkgver=1.0.1
-pkgrel=2
+pkgver=1.0.2
+pkgrel=1
 pkgdesc="Cedelia Browser (stable Chromium-based browser, repackaged from official RPM)"
 arch=('x86_64')
 url="https://cedelia.org/"
