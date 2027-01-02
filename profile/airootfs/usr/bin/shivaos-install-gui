@@ -106,6 +106,19 @@ class InstallerWin(Gtk.Window):
         self._load_disks()
         card.pack_start(self.cb_disk, False, False, 0)
 
+        card.pack_start(Gtk.Label(label="2. Pilotes graphiques (GPU)", xalign=0), False, False, 0)
+        self.cb_gpu = Gtk.ComboBoxText()
+        self.cb_gpu.append("amd", "AMD / Intel (Mesa + Vulkan lib32)")
+        self.cb_gpu.append("nvidia", "NVIDIA (nvidia-open + Vulkan lib32)")
+        has_nv = False
+        try:
+            gpu_out = subprocess.check_output(["lspci"], text=True, timeout=4).lower()
+            has_nv = "nvidia" in gpu_out
+        except Exception:
+            pass
+        self.cb_gpu.set_active(1 if has_nv else 0)
+        card.pack_start(self.cb_gpu, False, False, 0)
+
         warn = Gtk.Label(
             label="Toutes les données du disque sélectionné seront effacées. Langue, clavier, mot de passe et compte Cedelia se configurent au 1er démarrage dans le Wizard.",
             xalign=0,
@@ -189,9 +202,10 @@ class InstallerWin(Gtk.Window):
         self.pbar.set_fraction(0.05)
 
         def runner():
-            cmd = ["pkexec", "/usr/bin/shivaos-install", "--yes", disk]
+            gpu_mode = self.cb_gpu.get_active_id() or "amd"
+            cmd = ["pkexec", "/usr/bin/shivaos-install", "--yes", disk, "--gpu", gpu_mode]
             if os.geteuid() == 0:
-                cmd = ["/usr/bin/shivaos-install", "--yes", disk]
+                cmd = ["/usr/bin/shivaos-install", "--yes", disk, "--gpu", gpu_mode]
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in proc.stdout:
                 self._log(line.rstrip())

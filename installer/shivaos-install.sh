@@ -5,10 +5,14 @@ set -euo pipefail
 
 AUTO_YES=0
 DISK=""
-if [[ "${1:-}" == "--yes" ]]; then
-  AUTO_YES=1
-  DISK="${2:-}"
-fi
+GPU="amd"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --yes) AUTO_YES=1; DISK="${2:-}"; shift 2 ;;
+    --gpu) GPU="${2:-amd}"; shift 2 ;;
+    *) shift ;;
+  esac
+done
 
 echo "=========================================="
 echo "  SHIVAOS ARCH — Installateur OEM (KDE 6) "
@@ -49,12 +53,20 @@ mount -o compress=zstd,subvol=@home "$P2" /mnt/home
 mount -o compress=zstd,subvol=@snapshots "$P2" /mnt/.snapshots
 mount "$P1" /mnt/boot/efi
 
+GPU_PKGS="mesa vulkan-radeon vulkan-intel lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel"
+if [[ "$GPU" == "nvidia" ]]; then
+  echo "[GPU] Mode NVIDIA sélectionné (nvidia-open + Vulkan lib32)"
+  GPU_PKGS="mesa nvidia-open nvidia-utils lib32-nvidia-utils nvidia-settings vulkan-icd-loader lib32-vulkan-icd-loader"
+else
+  echo "[GPU] Mode AMD / Intel sélectionné (Mesa + Vulkan lib32)"
+fi
+
 echo "[3/5] Installation de la base Arch + KDE Plasma 6 + Gaming + ShivaOS..."
-pacstrap -C /etc/pacman.conf -K /mnt base linux linux-firmware btrfs-progs snapper snap-pac grub-btrfs qt6-tools grub efibootmgr \
-  networkmanager sudo pipewire pipewire-pulse wireplumber \
+pacstrap -C /etc/pacman.conf -K /mnt base linux linux-firmware btrfs-progs snapper snap-pac grub-btrfs qt6-tools grub efibootmgr os-prober ntfs-3g \
+  networkmanager bluez bluez-utils bluedevil sudo pipewire pipewire-pulse wireplumber \
   plasma-desktop plasma-nm plasma-pa kwin sddm konsole dolphin kate ark discover spectacle flatpak noto-fonts noto-fonts-cjk noto-fonts-emoji \
-  python python-gobject python-cryptography gtk3 libsecret pacman-contrib \
-  mesa vulkan-radeon vulkan-intel lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel \
+  python python-gobject python-cryptography gtk3 libsecret pacman-contrib goverlay \
+  $GPU_PKGS \
   steam lutris umu-launcher gamemode mangohud gamescope \
   shivaos-core cedelia-browser-bin
 
@@ -78,9 +90,11 @@ cat > /etc/sddm.conf.d/shivaos-firstboot.conf <<'SDDM'
 User=shiva
 Session=plasma
 SDDM
-systemctl enable NetworkManager sddm grub-btrfsd.service || systemctl enable NetworkManager sddm
+systemctl enable NetworkManager sddm bluetooth grub-btrfsd.service || systemctl enable NetworkManager sddm
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ShivaOS-Arch
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ShivaOS Arch"/' /etc/default/grub
+sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
+if ! grep -q '^GRUB_DISABLE_OS_PROBER=' /etc/default/grub; then echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub; fi
 grub-mkconfig -o /boot/grub/grub.cfg
 CHROOT
 
