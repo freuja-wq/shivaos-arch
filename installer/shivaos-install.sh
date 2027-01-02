@@ -95,7 +95,20 @@ grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Shiva
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ShivaOS Arch"/' /etc/default/grub
 sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
 if ! grep -q '^GRUB_DISABLE_OS_PROBER=' /etc/default/grub; then echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub; fi
-grub-mkconfig -o /boot/grub/grub.cfg
+if ! grub-mkconfig -o /boot/grub/grub.cfg; then
+  if [[ -s /boot/grub/grub.cfg.new ]]; then
+    echo "[GRUB] grub-mkconfig a retourne une alerte (loop ISO probable) : promotion de grub.cfg.new -> grub.cfg"
+    mv -f /boot/grub/grub.cfg.new /boot/grub/grub.cfg
+  else
+    echo "[GRUB] Nouvelle tentative sans os-prober pendant l'install live..."
+    GRUB_DISABLE_OS_PROBER=true grub-mkconfig -o /boot/grub/grub.cfg
+  fi
+fi
+if [[ -s /boot/grub/grub.cfg.new && ! -s /boot/grub/grub.cfg ]]; then
+  mv -f /boot/grub/grub.cfg.new /boot/grub/grub.cfg
+fi
+test -s /boot/grub/grub.cfg || { echo "ERREUR: /boot/grub/grub.cfg manquant ou vide !"; exit 1; }
+rm -f /boot/grub/grub.cfg.new /boot/grub/grub-btrfs.new
 CHROOT
 
 echo "=========================================="

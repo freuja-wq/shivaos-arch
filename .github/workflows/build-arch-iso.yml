@@ -57,6 +57,10 @@ jobs:
               echo "shiva ALL=(ALL:ALL) NOPASSWD: ALL" > /tmp/build-profile/airootfs/etc/sudoers.d/10-shiva-live
               chmod 440 /tmp/build-profile/airootfs/etc/sudoers.d/10-shiva-live
               cp -a /tmp/build-profile/airootfs/etc/skel/. /tmp/build-profile/airootfs/home/shiva/
+              # Prevent First-Boot Wizard from popping up behind the OEM Installer on the Live ISO only
+              mkdir -p /tmp/build-profile/airootfs/home/shiva/.config/autostart /tmp/build-profile/airootfs/home/shiva/.config/shivaos
+              printf '[Desktop Entry]\nHidden=true\n' > /tmp/build-profile/airootfs/home/shiva/.config/autostart/shivaos-firstboot-kde.desktop
+              touch /tmp/build-profile/airootfs/home/shiva/.config/shivaos/wizard_done
               chown -R 1000:1000 /tmp/build-profile/airootfs/home/shiva
               mkarchiso -v -w /work -o /out /tmp/build-profile
               cd /out
