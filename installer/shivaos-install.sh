@@ -111,6 +111,11 @@ test -s /boot/grub/grub.cfg || { echo "ERREUR: /boot/grub/grub.cfg manquant ou v
 rm -f /boot/grub/grub.cfg.new /boot/grub/grub-btrfs.new
 CHROOT
 
+echo "[6/6] Synchronisation disque et démontage propre (/mnt)..."
+sync
+umount -R /mnt || true
+sync
+
 echo "=========================================="
 echo "  Terminé ! Tu peux redémarrer (reboot).  "
 echo "  Login par défaut : shiva / shiva        "
