@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.3.3
+pkgver=45.3.4
 pkgrel=1
 pkgdesc="ShivaOS Arch Pure Gaming Portal, branding (SDDM/KSplash/Konsole), 9-layout kxkbrc & CachyOS EAC helper"
 arch=('any')
@@ -24,6 +24,9 @@ depends=(
   'ntfs-3g'
   'os-prober'
   'goverlay'
+  'lm_sensors'
+  'corectrl'
+  'power-profiles-daemon'
 )
 optdepends=(
   'cedelia-browser-bin: Official Cedelia Browser (stable)'
@@ -38,6 +41,9 @@ sha256sums=()
 package() {
   local root="${startdir}/../../profile/airootfs"
   install -Dm755 "${root}/usr/bin/shivaos-portal" "${pkgdir}/usr/bin/shivaos-portal"
+  install -Dm755 "${root}/usr/bin/shivaos-monitor" "${pkgdir}/usr/bin/shivaos-monitor"
+  install -Dm644 "${root}/usr/share/applications/shivaos-monitor.desktop" "${pkgdir}/usr/share/applications/shivaos-monitor.desktop"
+  install -Dm644 "${root}/etc/skel/.config/MangoHud/MangoHud.conf" "${pkgdir}/etc/skel/.config/MangoHud/MangoHud.conf"
   install -Dm644 "${root}/usr/share/pixmaps/shivaos-logo.jpg" "${pkgdir}/usr/share/pixmaps/shivaos-logo.jpg"
   install -Dm644 "${root}/usr/share/pixmaps/shivaos-plymouth.png" "${pkgdir}/usr/share/pixmaps/shivaos-plymouth.png"
   install -Dm644 "${root}/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg" "${pkgdir}/usr/share/wallpapers/ShivaOS/contents/images/1920x1080.jpg"

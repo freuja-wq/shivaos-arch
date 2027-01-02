@@ -784,7 +784,8 @@ class ShivaPortal(Gtk.Window):
             "Kernel", False,
             [
                 (self.t["open"], "secondary", self.on_kernel),
-                ("Diagnostic GPU", "secondary", self.on_gpu_diagnostic),
+                ("Monitor", "primary", lambda _w: subprocess.Popen(["/usr/bin/shivaos-monitor"])),
+                ("Diag GPU", "secondary", self.on_gpu_diagnostic),
             ],
             False,
         )

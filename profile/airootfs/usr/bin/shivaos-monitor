@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""ShivaOS Monitor — Lightweight Dark Liquid hardware & fan monitor (GTK3)."""
+import glob
+import os
+import shutil
+import subprocess
+import time
+
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+
+CSS = b"""
+window { background: #0e1016; color: #f1f5f9; }
+.title { font-size: 14px; font-weight: 800; color: #f8fafc; }
+.live-pill {
+  background: rgba(55, 199, 127, 0.16);
+  border: 1px solid rgba(55, 199, 127, 0.5);
+  border-radius: 999px; padding: 2px 9px;
+  font-size: 10px; font-weight: 700; color: #7de5ad;
+}
+.card {
+  background: #151921; border: 1px solid #262c3a;
+  border-radius: 12px; padding: 12px 14px;
+}
+.card-lbl { font-size: 11px; font-weight: 700; color: #94a3b8; }
+.card-val { font-size: 16px; font-weight: 800; color: #f8fafc; }
+.card-sub { font-size: 10.5px; color: #7c8a9e; }
+.fan-lbl { font-size: 11px; color: #cbd5e1; }
+.fan-val { font-size: 11px; font-weight: 700; color: #f1f5f9; }
+progressbar trough {
+  background: #232936; border-radius: 4px; min-height: 7px; border: none;
+}
+progressbar.cpu progress { background: #ff6b40; border-radius: 4px; min-height: 7px; }
+progressbar.gpu progress { background: #1793d1; border-radius: 4px; min-height: 7px; }
+progressbar.ram progress { background: #37c77f; border-radius: 4px; min-height: 7px; }
+progressbar.fan progress { background: #a855f7; border-radius: 4px; min-height: 7px; }
+button.prof-btn {
+  background-image: none; background-color: #1c212c;
+  color: #cbd5e1; border: 1px solid #2e3545;
+  border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600;
+}
+button.prof-btn.active {
+  background-color: #ff4f1f; color: #ffffff; border-color: #ff6b40; font-weight: 700;
+}
+button.tool-btn {
+  background-image: none; background-color: #1a1f2a;
+  color: #e2e8f0; border: 1px solid #334155;
+  border-radius: 9px; padding: 8px 10px; font-size: 11px; font-weight: 700;
+}
+button.tool-btn:hover { border-color: #1793d1; background-color: #212836; }
+.hint { font-size: 9.5px; color: #64748b; }
+"""
+
+
+def _read_int(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return int(f.read().strip())
+    except Exception:
+        return None
+
+
+def _read_str(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+class MonitorWin(Gtk.Window):
+    def __init__(self):
+        GLib.set_prgname("shivaos-monitor")
+        super().__init__(title="ShivaOS Monitor")
+        self.set_default_size(450, 560)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        logo_path = "/usr/share/pixmaps/shivaos-plymouth.png"
+        if os.path.isfile(logo_path):
+            try:
+                Gtk.Window.set_default_icon_from_file(logo_path)
+                self.set_icon_from_file(logo_path)
+            except Exception:
+                pass
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self._prev_cpu = None
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(14)
+        root.set_margin_bottom(14)
+        root.set_margin_start(16)
+        root.set_margin_end(16)
+        self.add(root)
+
+        # Header
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        if os.path.isfile(logo_path):
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo_path, 24, 24, True)
+            hdr.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+        t = Gtk.Label(label="ShivaOS Monitor", xalign=0)
+        t.get_style_context().add_class("title")
+        hdr.pack_start(t, True, True, 0)
+        pill = Gtk.Label(label="● LIVE")
+        pill.get_style_context().add_class("live-pill")
+        hdr.pack_end(pill, False, False, 0)
+        root.pack_start(hdr, False, False, 2)
+
+        # CPU / GPU / RAM cards
+        self.cpu_val, self.cpu_sub, self.cpu_bar = self._metric_card(root, "CPU", "cpu")
+        self.gpu_val, self.gpu_sub, self.gpu_bar = self._metric_card(root, "GPU", "gpu")
+        self.ram_val, self.ram_sub, self.ram_bar = self._metric_card(root, "RAM", "ram")
+
+        # Fans card
+        fan_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        fan_card.get_style_context().add_class("card")
+        fl = Gtk.Label(label="VENTILATEURS (lm_sensors / hwmon)", xalign=0)
+        fl.get_style_context().add_class("card-lbl")
+        fan_card.pack_start(fl, False, False, 0)
+        self.fan_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        fan_card.pack_start(self.fan_box, False, False, 0)
+        root.pack_start(fan_card, False, False, 0)
+
+        # Power profile bar
+        pcard = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        pcard.get_style_context().add_class("card")
+        pl = Gtk.Label(label="Profil", xalign=0)
+        pl.get_style_context().add_class("card-lbl")
+        pcard.pack_start(pl, False, False, 0)
+        self.prof_btns = {}
+        for key, lbl in (("power-saver", "Économie"), ("balanced", "Équilibré"), ("performance", "Performances")):
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("prof-btn")
+            b.connect("clicked", lambda _w, k=key: self._set_profile(k))
+            pcard.pack_start(b, True, True, 0)
+            self.prof_btns[key] = b
+        root.pack_start(pcard, False, False, 0)
+
+        # Quick launch tools
+        trow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        trow.set_homogeneous(True)
+        for lbl, bin_name in (("CoreCtrl (AMD)", "corectrl"), ("NVIDIA", "nvidia-settings"), ("GOverlay", "goverlay")):
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("tool-btn")
+            if shutil.which(bin_name):
+                b.connect("clicked", lambda _w, c=bin_name: subprocess.Popen([c]))
+            else:
+                b.set_sensitive(False)
+            trow.pack_start(b, True, True, 0)
+        root.pack_start(trow, False, False, 0)
+
+        hint = Gtk.Label(label="MangoHud en jeu : Shift Droit + F12  ·  Actualisation 1s", xalign=0)
+        hint.get_style_context().add_class("hint")
+        root.pack_end(hint, False, False, 0)
+
+        self._refresh()
+        GLib.timeout_add_seconds(1, self._refresh)
+        self.connect("destroy", Gtk.main_quit)
+
+    def _metric_card(self, parent, name, css_cls):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        card.get_style_context().add_class("card")
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        lbl = Gtk.Label(label=name, xalign=0)
+        lbl.get_style_context().add_class("card-lbl")
+        val = Gtk.Label(label="--", xalign=1)
+        val.get_style_context().add_class("card-val")
+        top.pack_start(lbl, True, True, 0)
+        top.pack_end(val, False, False, 0)
+        sub = Gtk.Label(label="", xalign=0)
+        sub.get_style_context().add_class("card-sub")
+        bar = Gtk.ProgressBar()
+        bar.get_style_context().add_class(css_cls)
+        card.pack_start(top, False, False, 0)
+        card.pack_start(sub, False, False, 0)
+        card.pack_start(bar, False, False, 2)
+        parent.pack_start(card, False, False, 0)
+        return val, sub, bar
+
+    def _cpu_usage(self):
+        try:
+            with open("/proc/stat", "r", encoding="utf-8") as f:
+                parts = [int(x) for x in f.readline().split()[1:]]
+            idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+            total = sum(parts)
+            if self._prev_cpu is None:
+                self._prev_cpu = (idle, total)
+                return 0.0
+            di = idle - self._prev_cpu[0]
+            dt = total - self._prev_cpu[1]
+            self._prev_cpu = (idle, total)
+            return max(0.0, min(100.0, (1.0 - di / dt) * 100.0)) if dt > 0 else 0.0
+        except Exception:
+            return 0.0
+
+    def _cpu_temp(self):
+        for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+            name = _read_str(os.path.join(hw, "name")).lower()
+            if name in ("k10temp", "coretemp", "zenpower", "cpu_thermal", "acpitz"):
+                for t in sorted(glob.glob(os.path.join(hw, "temp*_input"))):
+                    v = _read_int(t)
+                    if v and 1000 < v < 130000:
+                        return v // 1000
+        return None
+
+    def _cpu_ghz(self):
+        try:
+            freqs = []
+            with open("/proc/cpuinfo", "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("cpu MHz"):
+                        freqs.append(float(line.split(":")[1].strip()))
+            return max(freqs) / 1000.0 if freqs else None
+        except Exception:
+            return None
+
+    def _gpu_info(self):
+        # 1. Try NVIDIA via nvidia-smi
+        if shutil.which("nvidia-smi"):
+            try:
+                out = subprocess.check_output(
+                    ["nvidia-smi", "--query-gpu=temperature.gpu,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"],
+                    text=True, timeout=2, stderr=subprocess.DEVNULL,
+                ).strip().splitlines()[0]
+                t, u, mu, mt = [float(x.strip()) for x in out.split(",")]
+                return int(t), int(u), f"VRAM {mu/1024:.1f} / {mt/1024:.1f} Go · NVIDIA"
+            except Exception:
+                pass
+        # 2. Try AMD / Intel via hwmon
+        for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+            name = _read_str(os.path.join(hw, "name")).lower()
+            if name in ("amdgpu", "radeon", "i915", "xe"):
+                temp = None
+                for t in sorted(glob.glob(os.path.join(hw, "temp*_input"))):
+                    v = _read_int(t)
+                    if v and 1000 < v < 130000:
+                        temp = v // 1000
+                        break
+                busy = _read_int(os.path.join(hw, "device/gpu_busy_percent")) or 0
+                vram_u = _read_int(os.path.join(hw, "device/mem_info_vram_used"))
+                vram_t = _read_int(os.path.join(hw, "device/mem_info_vram_total"))
+                sub = f"{name.upper()} · Vulkan"
+                if vram_u and vram_t:
+                    sub = f"VRAM {vram_u/1e9:.1f} / {vram_t/1e9:.1f} Go · {name.upper()}"
+                return temp, busy, sub
+        return None, 0, "GPU virtuel / capteur indisponible"
+
+    def _ram_info(self):
+        try:
+            mem = {}
+            with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                for ln in f:
+                    k, v = ln.split(":", 1)
+                    mem[k.strip()] = int(v.strip().split()[0])
+            tot = mem.get("MemTotal", 1)
+            avail = mem.get("MemAvailable", 0)
+            used = max(0, tot - avail)
+            st = mem.get("SwapTotal", 0)
+            sf = mem.get("SwapFree", 0)
+            return used / 1048576.0, tot / 1048576.0, used / tot, (st - sf) / 1024.0
+        except Exception:
+            return 0.0, 1.0, 0.0, 0.0
+
+    def _fans(self):
+        fans = []
+        for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+            hname = _read_str(os.path.join(hw, "name"))
+            for fp in sorted(glob.glob(os.path.join(hw, "fan*_input"))):
+                rpm = _read_int(fp)
+                if rpm is None:
+                    continue
+                lbl_p = fp.replace("_input", "_label")
+                flbl = _read_str(lbl_p) or f"{hname} {os.path.basename(fp).replace('_input', '')}"
+                fans.append((flbl, rpm))
+        return fans[:5]
+
+    def _set_profile(self, key):
+        if shutil.which("powerprofilesctl"):
+            subprocess.Popen(["powerprofilesctl", "set", key])
+        self._update_profile_ui(key)
+
+    def _update_profile_ui(self, active):
+        for k, b in self.prof_btns.items():
+            ctx = b.get_style_context()
+            if k == active:
+                ctx.add_class("active")
+            else:
+                ctx.remove_class("active")
+
+    def _refresh(self):
+        cu = self._cpu_usage()
+        ct = self._cpu_temp()
+        cg = self._cpu_ghz()
+        self.cpu_val.set_text(f"{ct} °C  ·  {cu:.0f}%" if ct is not None else f"{cu:.0f}%")
+        self.cpu_sub.set_text(f"{cg:.2f} GHz" if cg else "Capteur CPU")
+        self.cpu_bar.set_fraction(cu / 100.0)
+
+        gt, gu, gsub = self._gpu_info()
+        self.gpu_val.set_text(f"{gt} °C  ·  {gu}%" if gt is not None else f"{gu}%")
+        self.gpu_sub.set_text(gsub)
+        self.gpu_bar.set_fraction(max(0.0, min(1.0, gu / 100.0)))
+
+        ru, rt, rf, swap_mb = self._ram_info()
+        self.ram_val.set_text(f"{ru:.1f} / {rt:.0f} Go")
+        self.ram_sub.set_text(f"{rf*100:.0f}% utilisés · Swap {swap_mb:.0f} Mo")
+        self.ram_bar.set_fraction(max(0.0, min(1.0, rf)))
+
+        for c in list(self.fan_box.get_children()):
+            self.fan_box.remove(c)
+        fans = self._fans()
+        if not fans:
+            lbl = Gtk.Label(label="Aucun capteur ventilateur détecté (normal en VM)", xalign=0)
+            lbl.get_style_context().add_class("card-sub")
+            self.fan_box.pack_start(lbl, False, False, 0)
+        else:
+            for flbl, rpm in fans:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                nl = Gtk.Label(label=flbl[:16], xalign=0)
+                nl.set_width_chars(14)
+                nl.get_style_context().add_class("fan-lbl")
+                bar = Gtk.ProgressBar()
+                bar.get_style_context().add_class("fan")
+                bar.set_fraction(max(0.0, min(1.0, rpm / 3000.0)))
+                bar.set_valign(Gtk.Align.CENTER)
+                vl = Gtk.Label(label=f"{rpm} RPM", xalign=1)
+                vl.set_width_chars(9)
+                vl.get_style_context().add_class("fan-val")
+                row.pack_start(nl, False, False, 0)
+                row.pack_start(bar, True, True, 0)
+                row.pack_end(vl, False, False, 0)
+                self.fan_box.pack_start(row, False, False, 0)
+        self.fan_box.show_all()
+
+        if shutil.which("powerprofilesctl"):
+            try:
+                cur = subprocess.check_output(["powerprofilesctl", "get"], text=True, timeout=2, stderr=subprocess.DEVNULL).strip()
+                self._update_profile_ui(cur)
+            except Exception:
+                pass
+        return True
+
+
+if __name__ == "__main__":
+    w = MonitorWin()
+    w.show_all()
+    Gtk.main()

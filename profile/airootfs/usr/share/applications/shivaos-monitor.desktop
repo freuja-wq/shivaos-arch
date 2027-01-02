@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=ShivaOS Monitor
+Comment=Moniteur CPU / GPU / RAM / Ventilateurs en direct
+Exec=/usr/bin/shivaos-monitor
+Icon=/usr/share/pixmaps/shivaos-plymouth.png
+Terminal=false
+Type=Application
+Categories=System;Monitor;Game;
