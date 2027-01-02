@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=ShivaOS Gamepad
+Comment=Testeur de manette natif hors-ligne (sticks, drift, gâchettes, boutons, vibration)
+Exec=/usr/bin/shivaos-gamepad
+Icon=/usr/share/pixmaps/shivaos-plymouth.png
+Terminal=false
+Type=Application
+Categories=Game;Utility;Settings;

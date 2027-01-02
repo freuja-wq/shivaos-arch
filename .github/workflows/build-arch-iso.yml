@@ -36,6 +36,8 @@ jobs:
                 /tmp/build-profile/airootfs/usr/bin/shivaos-portal \
                 /tmp/build-profile/airootfs/usr/bin/shivaos-monitor \
                 /tmp/build-profile/airootfs/usr/share/applications/shivaos-monitor.desktop \
+                /tmp/build-profile/airootfs/usr/bin/shivaos-gamepad \
+                /tmp/build-profile/airootfs/usr/share/applications/shivaos-gamepad.desktop \
                 /tmp/build-profile/airootfs/etc/skel/.config/MangoHud/MangoHud.conf \
                 /tmp/build-profile/airootfs/usr/bin/cedelia-bridge \
                 /tmp/build-profile/airootfs/usr/lib/systemd/user/cedelia-bridge.service \

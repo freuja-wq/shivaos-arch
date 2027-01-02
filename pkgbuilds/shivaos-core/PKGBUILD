@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.3.4
+pkgver=45.3.5
 pkgrel=1
 pkgdesc="ShivaOS Arch Pure Gaming Portal, branding (SDDM/KSplash/Konsole), 9-layout kxkbrc & CachyOS EAC helper"
 arch=('any')
@@ -43,6 +43,8 @@ package() {
   install -Dm755 "${root}/usr/bin/shivaos-portal" "${pkgdir}/usr/bin/shivaos-portal"
   install -Dm755 "${root}/usr/bin/shivaos-monitor" "${pkgdir}/usr/bin/shivaos-monitor"
   install -Dm644 "${root}/usr/share/applications/shivaos-monitor.desktop" "${pkgdir}/usr/share/applications/shivaos-monitor.desktop"
+  install -Dm755 "${root}/usr/bin/shivaos-gamepad" "${pkgdir}/usr/bin/shivaos-gamepad"
+  install -Dm644 "${root}/usr/share/applications/shivaos-gamepad.desktop" "${pkgdir}/usr/share/applications/shivaos-gamepad.desktop"
   install -Dm644 "${root}/etc/skel/.config/MangoHud/MangoHud.conf" "${pkgdir}/etc/skel/.config/MangoHud/MangoHud.conf"
   install -Dm644 "${root}/usr/share/pixmaps/shivaos-logo.jpg" "${pkgdir}/usr/share/pixmaps/shivaos-logo.jpg"
   install -Dm644 "${root}/usr/share/pixmaps/shivaos-plymouth.png" "${pkgdir}/usr/share/pixmaps/shivaos-plymouth.png"

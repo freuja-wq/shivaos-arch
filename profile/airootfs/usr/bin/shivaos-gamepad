@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""ShivaOS Gamepad — Native offline controller tester for ShivaOS (Fedora & Arch).
+Reads /dev/input/js* directly via Linux joystick API (no extra dependencies).
+Displays live analog stick radars (with drift check), LT/RT triggers, buttons, battery & vibration test.
+"""
+import errno
+import fcntl
+import glob
+import math
+import os
+import select
+import shutil
+import struct
+import subprocess
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+# Linux joystick API constants
+JS_EVENT_BUTTON = 0x01
+JS_EVENT_AXIS = 0x02
+JS_EVENT_INIT = 0x80
+JSIOCGNAME_128 = 0x80806A13  # _IOC(_IOC_READ, 'j', 0x13, 128)
+JS_EVENT_FMT = "IhBB"
+JS_EVENT_SIZE = struct.calcsize(JS_EVENT_FMT)
+
+CSS = b"""
+window, .main-bg {
+    background-color: #101216;
+    color: #f3f2ee;
+    font-family: Inter, "Segoe UI", sans-serif;
+}
+.card {
+    background-color: #171a20;
+    border: 1px solid #262a33;
+    border-radius: 12px;
+    padding: 14px;
+}
+.title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f3f2ee;
+}
+.section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #d6dae0;
+}
+.muted {
+    font-size: 11px;
+    color: #8b93a1;
+}
+.mono {
+    font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: #b7beca;
+}
+.pill-ok {
+    background-color: #0e281b;
+    background-image: none;
+    border: 1px solid #1d5a3b;
+    border-radius: 999px;
+    color: #3ddc84;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.pill-off {
+    background-color: #241916;
+    background-image: none;
+    border: 1px solid #593227;
+    border-radius: 999px;
+    color: #ff8a66;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.btn-pill {
+    background-color: #1f242c;
+    background-image: none;
+    border: 1px solid #303642;
+    border-radius: 8px;
+    color: #d6dae0;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 40px;
+}
+.btn-pill-on {
+    background-color: #ff4f1f;
+    background-image: none;
+    border: 1px solid #ff7a52;
+    border-radius: 8px;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 40px;
+}
+.btn-primary {
+    background-color: #ff4f1f;
+    background-image: none;
+    border: 1px solid #ff6b40;
+    border-radius: 8px;
+    color: #ffffff;
+    padding: 8px 14px;
+    font-weight: 700;
+}
+.btn-primary:hover {
+    background-color: #ff673d;
+}
+.btn-secondary {
+    background-color: #1e222a;
+    background-image: none;
+    border: 1px solid #303642;
+    border-radius: 8px;
+    color: #e6e8ec;
+    padding: 8px 12px;
+    font-weight: 600;
+}
+.btn-secondary:hover {
+    border-color: #4b5466;
+}
+combobox button {
+    background-color: #111419;
+    background-image: none;
+    color: #f3f2ee;
+    border: 1px solid #2e3440;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+progressbar trough {
+    background-color: #232832;
+    border-radius: 6px;
+    min-height: 10px;
+}
+progressbar progress {
+    background-color: #ff4f1f;
+    border-radius: 6px;
+    min-height: 10px;
+}
+"""
+
+BUTTON_LABELS = [
+    (0, "A"), (1, "B"), (2, "X"), (3, "Y"),
+    (4, "LB"), (5, "RB"), (6, "View"), (7, "Menu"),
+    (9, "LS"), (10, "RS"), (8, "Guide"),
+]
+
+
+def get_js_name(dev_path):
+    try:
+        fd = os.open(dev_path, os.O_RDONLY | os.O_NONBLOCK)
+        buf = bytearray(128)
+        fcntl.ioctl(fd, JSIOCGNAME_128, buf)
+        os.close(fd)
+        return buf.split(b"\x00", 1)[0].decode("utf-8", errors="replace").strip() or dev_path
+    except Exception:
+        return dev_path
+
+
+def read_controller_battery():
+    for ps in sorted(glob.glob("/sys/class/power_supply/*")):
+        name = os.path.basename(ps).lower()
+        if any(k in name for k in ("xbox", "ps-controller", "sony", "dualsense", "nintendo", "hid-", "switch", "gamepad")):
+            cap_file = os.path.join(ps, "capacity")
+            if os.path.isfile(cap_file):
+                try:
+                    val = int(open(cap_file, "r", encoding="utf-8").read().strip())
+                    if 0 <= val <= 100:
+                        return val
+                except Exception:
+                    pass
+    return None
+
+
+class StickRadar(Gtk.DrawingArea):
+    def __init__(self):
+        super().__init__()
+        self.set_size_request(156, 156)
+        self.x = 0.0
+        self.y = 0.0
+        self.connect("draw", self._on_draw)
+
+    def set_xy(self, x, y):
+        self.x = max(-1.0, min(1.0, x))
+        self.y = max(-1.0, min(1.0, y))
+        self.queue_draw()
+
+    def _on_draw(self, _widget, cr):
+        alloc = self.get_allocation()
+        cx = alloc.width / 2.0
+        cy = alloc.height / 2.0
+        r = min(cx, cy) - 10.0
+
+        # Background circle
+        cr.set_source_rgb(0.07, 0.08, 0.10)
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.fill()
+
+        # Rings
+        cr.set_line_width(1.0)
+        cr.set_source_rgb(0.20, 0.22, 0.27)
+        for frac in (0.33, 0.66, 1.0):
+            cr.arc(cx, cy, r * frac, 0, 2 * math.pi)
+            cr.stroke()
+
+        # Crosshair
+        cr.move_to(cx - r, cy)
+        cr.line_to(cx + r, cy)
+        cr.move_to(cx, cy - r)
+        cr.line_to(cx, cy + r)
+        cr.stroke()
+
+        # Deadzone ring subtle hint
+        cr.set_source_rgba(1.0, 0.31, 0.12, 0.25)
+        cr.arc(cx, cy, r * 0.12, 0, 2 * math.pi)
+        cr.stroke()
+
+        # Stick dot
+        px = cx + self.x * (r - 6.0)
+        py = cy + self.y * (r - 6.0)
+        cr.set_source_rgba(1.0, 0.31, 0.12, 0.30)
+        cr.arc(px, py, 10.0, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_source_rgb(1.0, 0.31, 0.12)
+        cr.arc(px, py, 6.0, 0, 2 * math.pi)
+        cr.fill()
+
+
+class GamepadWin(Gtk.Window):
+    def __init__(self):
+        GLib.set_prgname("shivaos-gamepad")
+        super().__init__(title="ShivaOS Gamepad")
+        self.set_default_size(560, 620)
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        for icon_path in ("/usr/share/pixmaps/shivaos-plymouth.png", "/usr/share/pixmaps/shivaos-logo.jpg"):
+            if os.path.isfile(icon_path):
+                try:
+                    self.set_icon_from_file(icon_path)
+                    break
+                except Exception:
+                    pass
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.fd = None
+        self.dev_path = None
+        self.axes = {}
+        self.buttons = {}
+        self.btn_widgets = {}
+        self.devices = []
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(16)
+        root.set_margin_bottom(14)
+        root.set_margin_start(16)
+        root.set_margin_end(16)
+        self.add(root)
+
+        # Header
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        icon_p = "/usr/share/pixmaps/shivaos-plymouth.png"
+        if os.path.isfile(icon_p):
+            try:
+                from gi.repository import GdkPixbuf
+                px = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_p, 28, 28, True)
+                hdr.pack_start(Gtk.Image.new_from_pixbuf(px), False, False, 0)
+            except Exception:
+                pass
+        ttl = Gtk.Label(label="ShivaOS Gamepad", xalign=0)
+        ttl.get_style_context().add_class("title")
+        hdr.pack_start(ttl, True, True, 0)
+
+        self.status_pill = Gtk.Label(label="● AUCUNE MANETTE")
+        self.status_pill.get_style_context().add_class("pill-off")
+        hdr.pack_start(self.status_pill, False, False, 0)
+        root.pack_start(hdr, False, False, 0)
+
+        # Card 1: Selector + Battery
+        c_sel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        c_sel.get_style_context().add_class("card")
+        self.combo = Gtk.ComboBoxText()
+        self.combo.set_hexpand(True)
+        self.combo.connect("changed", self._on_device_changed)
+        c_sel.pack_start(self.combo, True, True, 0)
+
+        self.bat_lbl = Gtk.Label(label="Batterie : —")
+        self.bat_lbl.get_style_context().add_class("pill-ok")
+        c_sel.pack_start(self.bat_lbl, False, False, 0)
+        root.pack_start(c_sel, False, False, 0)
+
+        # Card 2: Sticks
+        c_sticks = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        c_sticks.set_homogeneous(True)
+        c_sticks.get_style_context().add_class("card")
+
+        lbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        lt = Gtk.Label(label="Stick gauche (L)")
+        lt.get_style_context().add_class("section-title")
+        self.rad_l = StickRadar()
+        self.lbl_l = Gtk.Label(label="X: 0.00  Y: 0.00  (Drift: 0.00 OK)")
+        self.lbl_l.get_style_context().add_class("mono")
+        lbox.pack_start(lt, False, False, 0)
+        lbox.pack_start(self.rad_l, True, False, 0)
+        lbox.pack_start(self.lbl_l, False, False, 0)
+
+        rbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        rt = Gtk.Label(label="Stick droit (R)")
+        rt.get_style_context().add_class("section-title")
+        self.rad_r = StickRadar()
+        self.lbl_r = Gtk.Label(label="X: 0.00  Y: 0.00  (Drift: 0.00 OK)")
+        self.lbl_r.get_style_context().add_class("mono")
+        rbox.pack_start(rt, False, False, 0)
+        rbox.pack_start(self.rad_r, True, False, 0)
+        rbox.pack_start(self.lbl_r, False, False, 0)
+
+        c_sticks.pack_start(lbox, True, True, 0)
+        c_sticks.pack_start(rbox, True, True, 0)
+        root.pack_start(c_sticks, False, False, 0)
+
+        # Card 3: Triggers & Buttons
+        c_btn = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        c_btn.get_style_context().add_class("card")
+
+        def mk_trig(name):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            nl = Gtk.Label(label=name, xalign=0)
+            nl.set_width_chars(3)
+            nl.get_style_context().add_class("section-title")
+            pb = Gtk.ProgressBar()
+            pb.set_hexpand(True)
+            pb.set_valign(Gtk.Align.CENTER)
+            vl = Gtk.Label(label="0%", xalign=1)
+            vl.set_width_chars(4)
+            vl.get_style_context().add_class("mono")
+            row.pack_start(nl, False, False, 0)
+            row.pack_start(pb, True, True, 0)
+            row.pack_start(vl, False, False, 0)
+            return row, pb, vl
+
+        lt_row, self.pb_lt, self.vl_lt = mk_trig("LT")
+        rt_row, self.pb_rt, self.vl_rt = mk_trig("RT")
+        c_btn.pack_start(lt_row, False, False, 0)
+        c_btn.pack_start(rt_row, False, False, 0)
+
+        flow = Gtk.FlowBox()
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        flow.set_max_children_per_line(8)
+        flow.set_column_spacing(6)
+        flow.set_row_spacing(6)
+        for bid, bname in BUTTON_LABELS:
+            bl = Gtk.Label(label=bname)
+            bl.get_style_context().add_class("btn-pill")
+            flow.add(bl)
+            self.btn_widgets[bid] = bl
+        for did, dname in (("d_up", "↑"), ("d_down", "↓"), ("d_left", "←"), ("d_right", "→")):
+            bl = Gtk.Label(label=dname)
+            bl.get_style_context().add_class("btn-pill")
+            flow.add(bl)
+            self.btn_widgets[did] = bl
+        c_btn.pack_start(flow, False, False, 2)
+        root.pack_start(c_btn, False, False, 0)
+
+        # Actions
+        act = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        b_vib = Gtk.Button(label="Tester Vibration")
+        b_vib.get_style_context().add_class("btn-primary")
+        b_vib.connect("clicked", self._on_vibrate)
+        b_kde = Gtk.Button(label="Paramètres KDE")
+        b_kde.get_style_context().add_class("btn-secondary")
+        b_kde.connect("clicked", lambda _b: subprocess.Popen(["systemsettings", "kcm_joystick"], stderr=subprocess.DEVNULL))
+        b_ref = Gtk.Button(label="Actualiser")
+        b_ref.get_style_context().add_class("btn-secondary")
+        b_ref.connect("clicked", lambda _b: self._scan_devices())
+        act.pack_start(b_vib, True, True, 0)
+        act.pack_start(b_kde, True, True, 0)
+        act.pack_start(b_ref, True, True, 0)
+        root.pack_start(act, False, False, 0)
+
+        self.foot = Gtk.Label(label="Lecture directe /dev/input/js* · 100% hors-ligne · 60 Hz")
+        self.foot.get_style_context().add_class("muted")
+        root.pack_start(self.foot, False, False, 0)
+
+        self.connect("destroy", self._on_destroy)
+        self._scan_devices()
+        GLib.timeout_add(16, self._poll)
+        GLib.timeout_add(5000, self._update_battery)
+
+    def _close_dev(self):
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except Exception:
+                pass
+            self.fd = None
+        self.dev_path = None
+        self.axes.clear()
+        self.buttons.clear()
+
+    def _scan_devices(self):
+        self._close_dev()
+        self.combo.remove_all()
+        self.devices = sorted(glob.glob("/dev/input/js*"))
+        if not self.devices:
+            self.combo.append_text("Aucune manette détectée (branche en USB ou Bluetooth)")
+            self.combo.set_active(0)
+            self.status_pill.set_text("● AUCUNE MANETTE")
+            ctx = self.status_pill.get_style_context()
+            ctx.remove_class("pill-ok")
+            ctx.add_class("pill-off")
+            self._update_battery()
+            return
+        for d in self.devices:
+            self.combo.append_text(f"{get_js_name(d)} ({d})")
+        self.combo.set_active(0)
+        self._update_battery()
+
+    def _on_device_changed(self, combo):
+        idx = combo.get_active()
+        if idx < 0 or idx >= len(self.devices):
+            return
+        self._close_dev()
+        path = self.devices[idx]
+        try:
+            self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            self.dev_path = path
+            self.status_pill.set_text("● CONNECTÉE")
+            ctx = self.status_pill.get_style_context()
+            ctx.remove_class("pill-off")
+            ctx.add_class("pill-ok")
+            self.foot.set_text(f"Lecture directe {path} · 100% hors-ligne · 60 Hz")
+        except Exception as e:
+            self.status_pill.set_text("● ERREUR")
+            self.foot.set_text(f"Impossible d'ouvrir {path} : {e}")
+
+    def _update_battery(self):
+        cap = read_controller_battery()
+        self.bat_lbl.set_text(f"Batterie : {cap}%" if cap is not None else "Batterie : —")
+        return True
+
+    def _on_vibrate(self, _w):
+        if not self.dev_path:
+            return
+        ev_idx = os.path.basename(self.dev_path).replace("js", "")
+        if shutil.which("fftest"):
+            for ev in sorted(glob.glob("/dev/input/event*")):
+                try:
+                    if os.path.isdir(f"/sys/class/input/{os.path.basename(ev)}/device"):
+                        subprocess.Popen(["bash", "-c", f"echo 0 | fftest {ev} >/dev/null 2>&1"])
+                except Exception:
+                    pass
+            self.foot.set_text("Test de vibration envoyé (si supporté par le pilote).")
+        else:
+            self.foot.set_text(f"Installe linuxconsoletools (fftest) pour tester la vibration (js{ev_idx}).")
+
+    def _set_btn_state(self, key, active):
+        w = self.btn_widgets.get(key)
+        if not w:
+            return
+        ctx = w.get_style_context()
+        if active:
+            ctx.remove_class("btn-pill")
+            ctx.add_class("btn-pill-on")
+        else:
+            ctx.remove_class("btn-pill-on")
+            ctx.add_class("btn-pill")
+
+    def _poll(self):
+        if self.fd is None:
+            return True
+        try:
+            while True:
+                r, _, _ = select.select([self.fd], [], [], 0)
+                if not r:
+                    break
+                data = os.read(self.fd, JS_EVENT_SIZE)
+                if len(data) < JS_EVENT_SIZE:
+                    break
+                _ts, val, etype, num = struct.unpack(JS_EVENT_FMT, data)
+                etype &= ~JS_EVENT_INIT
+                if etype == JS_EVENT_BUTTON:
+                    self.buttons[num] = bool(val)
+                    self._set_btn_state(num, bool(val))
+                elif etype == JS_EVENT_AXIS:
+                    self.axes[num] = val / 32767.0
+        except OSError as e:
+            if e.errno not in (errno.EAGAIN, errno.EWOULDBLOCK):
+                self._scan_devices()
+                return True
+
+        lx, ly = self.axes.get(0, 0.0), self.axes.get(1, 0.0)
+        rx, ry = self.axes.get(3, 0.0), self.axes.get(4, 0.0)
+        self.rad_l.set_xy(lx, ly)
+        self.rad_r.set_xy(rx, ry)
+        dl = math.hypot(lx, ly)
+        dr = math.hypot(rx, ry)
+        self.lbl_l.set_text(f"X: {lx:+.2f}  Y: {ly:+.2f}  (Drift: {dl:.2f} {'OK' if dl < 0.12 else '!'})")
+        self.lbl_r.set_text(f"X: {rx:+.2f}  Y: {ry:+.2f}  (Drift: {dr:.2f} {'OK' if dr < 0.12 else '!'})")
+
+        lt = (self.axes.get(2, -1.0) + 1.0) / 2.0
+        rt = (self.axes.get(5, -1.0) + 1.0) / 2.0
+        lt = max(0.0, min(1.0, lt))
+        rt = max(0.0, min(1.0, rt))
+        self.pb_lt.set_fraction(lt)
+        self.vl_lt.set_text(f"{int(round(lt * 100))}%")
+        self.pb_rt.set_fraction(rt)
+        self.vl_rt.set_text(f"{int(round(rt * 100))}%")
+
+        dx = self.axes.get(6, 0.0)
+        dy = self.axes.get(7, 0.0)
+        self._set_btn_state("d_left", dx < -0.5)
+        self._set_btn_state("d_right", dx > 0.5)
+        self._set_btn_state("d_up", dy < -0.5)
+        self._set_btn_state("d_down", dy > 0.5)
+        return True
+
+    def _on_destroy(self, _w):
+        self._close_dev()
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    w = GamepadWin()
+    w.show_all()
+    Gtk.main()

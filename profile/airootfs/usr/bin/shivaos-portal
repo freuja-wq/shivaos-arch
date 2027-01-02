@@ -948,17 +948,17 @@ class ShivaPortal(Gtk.Window):
         )
 
     def on_controllers(self, _w):
-        checks = []
-        for pkg in ("steam-devices", "game-devices-udev", "kmod-xone", "bluez"):
-            rc = subprocess.call(["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            checks.append(f"• {pkg} : {'OK' if rc == 0 else 'non installe'}")
+        if os.path.isfile("/usr/bin/shivaos-gamepad"):
+            subprocess.Popen(["/usr/bin/shivaos-gamepad"], stderr=subprocess.DEVNULL)
+            self.set_status("ShivaOS Gamepad ouvert")
+            return
         try:
             subprocess.Popen(["systemsettings", "kcm_joystick"], stderr=subprocess.DEVNULL)
         except Exception:
             pass
         self.show_info(
             "Manettes & Peripheriques",
-            "Verification des pilotes manettes (Xbox, DualSense, Switch Pro) :\n\n" + "\n".join(checks) + "\n\nParametres KDE ouverts.",
+            "Parametres KDE ouverts.",
         )
 
     def on_gpu_diagnostic(self, _w):
