@@ -2019,7 +2019,7 @@ class FirstBootWizard(Gtk.Window):
 
         slbl = Gtk.Label(label="ÉTAPE 2 / 3 — Compte Cedelia (facultatif)", xalign=0)
         slbl.get_style_context().add_class("hero-title")
-        desc = Gtk.Label(label="Crée ton compte directement ici (@cedelia.org · 5 Go ou e-mail existant) ou connecte-toi.", xalign=0)
+        desc = Gtk.Label(label="Optionnel — tu peux jouer sans compte. Sinon, crée ton compte ici (@cedelia.org · 5 Go ou e-mail existant) ou connecte-toi.", xalign=0)
         desc.set_line_wrap(True)
         desc.get_style_context().add_class("card-desc")
         box.pack_start(slbl, False, False, 0)

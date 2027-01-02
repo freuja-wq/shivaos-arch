@@ -1,6 +1,6 @@
 # Maintainer: ShivaOS <https://shivaos.com>
 pkgname=shivaos-core
-pkgver=45.3.6
+pkgver=45.3.7
 pkgrel=1
 pkgdesc="ShivaOS Arch Pure Gaming Portal, branding (SDDM/KSplash/Konsole), 9-layout kxkbrc & CachyOS EAC helper"
 arch=('any')
